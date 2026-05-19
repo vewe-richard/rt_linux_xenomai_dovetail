@@ -12,3 +12,5 @@ xenomai/
 *.cmd
 Module.symvers
 modules.order
+documents/
+qcom-build/

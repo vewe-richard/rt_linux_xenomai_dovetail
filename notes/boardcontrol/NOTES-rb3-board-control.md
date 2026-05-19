@@ -33,7 +33,23 @@ timeout 60 cat /dev/ttyACM0 | tr "\r" "\n"
 **重要发现**: 板子在 QDL 模式 (9008) 时，串口**无任何输出**（0 字节）。
 只有板子退出 QDL 开始启动流程后，串口才会输出 XBL / UEFI / Linux 日志。
 
-## Relay 控制（电源 + F_DL 按钮）
+## Relay 控制（电源 + F_DL 按钮 + USB Hub）
+
+| Relay | IP | Channel | 用途 |
+|-------|----|---------|------|
+| Power | `10.0.198.19` | 1 | RB3 板子电源 |
+| F_DL | `10.0.198.20` | 0 | 强制下载 (QDL) 按钮 |
+| USB Hub | `10.0.198.21` | 0 | USB Hub 电源（所有 USB 设备） |
+
+### 查询状态
+
+```bash
+curl "http://10.0.198.19/relay/1"   # Power relay
+curl "http://10.0.198.20/relay/0"   # F_DL relay
+curl "http://10.0.198.21/relay/0"   # USB Hub relay
+```
+
+### 控制命令
 
 ```bash
 # 电源开/关
@@ -43,6 +59,10 @@ curl "http://10.0.198.19/relay/1?turn=off"
 # F_DL 按下/松开（进 QDL 模式需按下后上电）
 curl "http://10.0.198.20/relay/0?turn=on"
 curl "http://10.0.198.20/relay/0?turn=off"
+
+# USB Hub 开/关（恢复卡住的 USB 设备，避免整板断电）
+curl "http://10.0.198.21/relay/0?turn=on"
+curl "http://10.0.198.21/relay/0?turn=off"
 ```
 
 **验证方法**: 断电后串口输出停止，上电后恢复。串口时间戳会出现明显跳跃。

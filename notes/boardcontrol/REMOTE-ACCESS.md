@@ -5,7 +5,25 @@
 SSH to: `rb3@rb3dev` (remote Linux machine with RB3 Gen2 connected via USB)
 ssh rb3@45.80.139.198 -p 5522  #pwd: rb3
 
-## Power Control (Relay Cards)
+## Relay Control
+
+Three WiFi relay cards for remote board control:
+
+| Relay | IP | Channel | Purpose |
+|-------|----|---------|---------|
+| Power | `10.0.198.19` | 1 | RB3 board power on/off |
+| F_DL | `10.0.198.20` | 0 | Force Download (QDL mode) button |
+| USB Hub | `10.0.198.21` | 0 | USB hub power (all USB devices) |
+
+### Query status
+
+```bash
+curl "http://10.0.198.19/relay/1"   # Power relay
+curl "http://10.0.198.20/relay/0"   # F_DL relay
+curl "http://10.0.198.21/relay/0"   # USB Hub relay
+```
+
+### Board Power
 
 ```bash
 # Power ON
@@ -15,7 +33,7 @@ curl "http://10.0.198.19/relay/1?turn=on"
 curl "http://10.0.198.19/relay/1?turn=off"
 ```
 
-## F_DL Button (Force Download / QDL Mode)
+### F_DL Button (Force Download / QDL Mode)
 
 ```bash
 # Press F_DL
@@ -23,6 +41,18 @@ curl "http://10.0.198.20/relay/0?turn=on"
 
 # Release F_DL
 curl "http://10.0.198.20/relay/0?turn=off"
+```
+
+### USB Hub Power
+
+Controls the USB hub where all USB devices are connected. Power-cycle the hub to recover stuck USB devices without full board power cycle.
+
+```bash
+# Hub ON
+curl "http://10.0.198.21/relay/0?turn=on"
+
+# Hub OFF
+curl "http://10.0.198.21/relay/0?turn=off"
 ```
 
 ## Verify USB Connection After Power On
@@ -113,4 +143,13 @@ curl "http://10.0.198.20/relay/0?turn=off"   # Release F_DL
 curl "http://10.0.198.19/relay/1?turn=off"   # Power off
 echo 0 | sudo tee /sys/bus/usb/devices/5-1/authorized   # Disable USB port
 echo 1 | sudo tee /sys/bus/usb/devices/5-1/authorized   # Re-enable USB port
+```
+
+If USB devices are stuck (enumeration errors, -71 EPROTO) but board is otherwise OK,
+power-cycle just the USB hub:
+
+```bash
+curl "http://10.0.198.21/relay/0?turn=off"
+sleep 3
+curl "http://10.0.198.21/relay/0?turn=on"
 ```
