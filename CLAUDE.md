@@ -1,14 +1,64 @@
 # Xenomai Dovetail on Qualcomm RB3 Gen2 — Project Guide
 
+## Environment Detection
+
+Claude Code 可能运行在两台机器上，根据 `$(whoami)@$(hostname)` 判断：
+
+| 机器 | user@hostname | 角色 | 能直接访问板子？ |
+|------|--------------|------|:---:|
+| **Laptop** | `richard@` (your dev laptop) | 代码开发、git 操作、Yocto 构建 | 否（需 SSH 到 RB3 server）|
+| **RB3 server** | `rb3@rb3dev` | 板子交互（ADB、烧录、内核替换、继电器控制）| **是**（USB 直连 + WiFi 继电器）|
+
+**Claude 的工作原则**：
+- 运行命令前，先确认当前在哪台机器上（`whoami && hostname`）
+- 操作板子（ADB、继电器、串口）→ 确认在 **RB3 server** 上执行
+- 代码编辑、git 操作 → 两边都可以，但通常在本机做；RB3 server 上可通过 `git pull` 同步
+- **路径始终以 `CLAUDE.md` 所在目录为项目根目录**，所有相对路径（`linux-dovetail/`、`qcom/` 等）都是相对于此目录
+
+## Two-Machine Workflow
+
+```
+┌─────────────────────┐         SSH (5522)        ┌──────────────────────┐
+│  Laptop              │ ──────────────────────→  │  RB3 server (rb3dev) │
+│  ~/work/2026/xenomai │ ←──────────────────────  │  /home/rb3/work/     │
+│                       │     git pull / rsync     │    2026/xenomai/     │
+│                       │                          │                      │
+│  Role:                │                          │  Role:               │
+│  • Code editing       │                          │  • ADB shell         │
+│  • Git commits        │                          │  • Kernel replace    │
+│  • Yocto builds (?)   │                          │  • QDL flash         │
+│  • QEMU testing       │                          │  • Relay control     │
+└─────────────────────┘                          └──────────────────────┘
+                                                          │ USB + WiFi
+                                                          ▼
+                                                   ┌────────────────┐
+                                                   │  RB3 Gen2      │
+                                                   │  Vision Kit    │
+                                                   └────────────────┘
+```
+
+**同步方式**：Laptop 上编辑代码 → `git commit` + `git push` → RB3 server 上 `git pull`
+
+**RB3 server 登录**：
+```bash
+ssh rb3@45.80.139.198 -p 5522   # 密码: rb3
+sudo 密码: rb3
+```
+
 ## Network / Proxy
 
+**Laptop 需要代理，RB3 server 不需要。**
+
+在 **Laptop** 上运行需要外网的命令（git clone、pip install、bitbake 等）前：
 ```bash
 export http_proxy="http://127.0.0.1:12334"
 export https_proxy="http://127.0.0.1:12334"
 export HTTP_PROXY="http://127.0.0.1:12334"
 export HTTPS_PROXY="http://127.0.0.1:12334"
 ```
-Git/curl/bitbake 等工具需通过以上代理访问外网。`~/start-claude-with-proxy.sh` 中已配好。
+`~/start-claude-with-proxy.sh` 中已配好。
+
+在 **RB3 server** 上通常不需要代理，直接访问外网。
 
 ## Project Context
 - **Client**: Meyer Elektronik & IT (Switzerland), contact Jonathan
@@ -21,6 +71,106 @@ Git/curl/bitbake 等工具需通过以上代理访问外网。`~/start-claude-wi
 - Claude should reply in Chinese by default; switch to English if Richard uses English
 - 回答用中文，代码和命令保持英文
 - Richard 学习 Xenomai / Dovetail 概念时：快速直接回答，不要去搜代码、搜文件、或者做跟问题无关的重型操作
+
+## Board Access & Control (RB3 server only)
+
+所有板子操作命令都在 **RB3 server** 上执行。Laptop 上需要先 SSH 到 rb3dev。
+
+详细文档：`notes/boardcontrol/REMOTE-ACCESS.md`
+
+### WiFi 继电器控制（电源、模式切换）
+
+RB3 板子和 USB Hub 通过 WiFi 继电器远程控制电源：
+
+| 继电器 | IP 地址 | Channel | 用途 |
+|--------|---------|---------|------|
+| **Power** | `10.0.198.19` | 1 | RB3 板子电源开关 |
+| **F_DL** | `10.0.198.20` | 0 | 强制下载 (QDL) 模式按钮 |
+| **USB Hub** | `10.0.198.21` | 0 | USB Hub 电源（所有 USB 设备）|
+
+```bash
+# 查询状态
+curl "http://10.0.198.19/relay/1"   # Power relay
+curl "http://10.0.198.20/relay/0"   # F_DL relay
+curl "http://10.0.198.21/relay/0"   # USB Hub relay
+
+# 控制命令
+curl "http://10.0.198.19/relay/1?turn=on"    # 板子上电
+curl "http://10.0.198.19/relay/1?turn=off"   # 板子断电
+curl "http://10.0.198.20/relay/0?turn=on"    # F_DL 按下（QDL 模式用）
+curl "http://10.0.198.20/relay/0?turn=off"   # F_DL 松开
+curl "http://10.0.198.21/relay/0?turn=on"    # USB Hub 上电
+curl "http://10.0.198.21/relay/0?turn=off"   # USB Hub 断电（恢复卡住的 USB）
+```
+
+USB Hub 继电器独立于板子电源，可以在不整板断电的情况下恢复卡住的 USB 设备。
+
+### ADB 访问
+
+板子 USB gadget 为 `05c6:9135`，三个接口（DIAG + QMI + ADB），**无 CDC ACM 串口**，ADB 是主要交互方式。
+
+```bash
+# 验证 ADB 连接
+adb devices                     # 应显示: 5e90b593   device
+adb shell                       # 进入板子 shell
+
+# 如 ADB 卡住（不显示 device），重置 USB：
+echo 0 | sudo tee /sys/bus/usb/devices/5-1/authorized
+sleep 2
+echo 1 | sudo tee /sys/bus/usb/devices/5-1/authorized
+adb kill-server
+sudo adb start-server
+adb devices
+```
+
+### 串口 Console
+
+板子 UART 串口路径：`/dev/ttyACM0`，115200 波特率。QDL 模式 (9008) 时串口无输出。
+
+```bash
+stty -F /dev/ttyACM0 115200
+cat /dev/ttyACM0 | tr "\r" "\n"
+```
+
+### 板子 USB 模式
+
+| PID | 模式 | 说明 |
+|-----|------|------|
+| `05c6:9135` | Normal | 正常启动，可用 `adb shell` |
+| `05c6:9008` | QDL/EDL (Sahara) | 强制下载模式，需 `qdl` 工具烧录 |
+| `05c6:900e` | QDLOAD (Firehose) | Firehose programmer 加载后 |
+
+### 内核替换（不重新烧录完整镜像）
+
+板子使用 UKI (Unified Kernel Image)，内核在 ESP (`/dev/sda7`, FAT32) 的 `/EFI/Linux/uki.efi`。
+
+```bash
+# 挂载 ESP 替换内核
+adb shell "mount /dev/sda7 /mnt"
+adb push Image /mnt/EFI/Linux/uki.efi
+adb shell "umount /mnt"
+
+# 替换内核模块
+adb push kernel-modules.tgz /var/volatile/
+adb shell "tar xzf /var/volatile/kernel-modules.tgz -C /lib/modules/"
+```
+
+重要：替换 `/boot/Image` 无效果，UEFI 不使用 rootfs 中的 `/boot/` 目录。
+
+### 当前板子状态（2026-05-11 确认）
+
+| 项目 | 值 |
+|------|------|
+| Kit 型号 | RB3 Gen2 **Vision Kit**（带 Vision Mezzanine + 双摄像头）|
+| SDK | **QIMP** (Qualcomm Intelligent Multimedia Product) |
+| SoC | QCS6490 |
+| 当前内核 | `6.6.28-01890-g350dfd604d2f` (2024-06-19, PREEMPT) |
+| DISTRO | `qcom-wayland 1.0` |
+| MACHINE (Yocto) | `qcs6490-rb3gen2-vision-kit` |
+| USB ID | `05c6:9135` |
+| ESP partition | `sda7` (512MB FAT32) |
+| UKI path | `/EFI/Linux/uki.efi` (41MB) |
+| 串口 console | **暂缺**（需物理 UART 线 → 向客户申请）|
 
 ## OCR Screenshot Tool — 图片文字提取
 
@@ -48,6 +198,8 @@ DeepSeek 不支持多模态，需要读取图片中文字时按以下流程：
 拿到文字后分析内容。
 
 ## Key Repos (local clones)
+
+所有路径相对于项目根目录（`CLAUDE.md` 所在目录）：
 
 | Repo | Directory | Version | Role |
 |------|-----------|---------|------|
@@ -228,6 +380,7 @@ MACHINE=qcs6490-rb3gen2-vision-kit DISTRO=qcom-wayland source setup-environment
 bitbake qcom-multimedia-image
 ```
 需提前安装 Yocto 所需的宿主机依赖包 (`gawk wget git diffstat unzip texinfo gcc build-essential chrpath socat cpio python3 ...`)。
+**注意**：RB3 server 磁盘空间有限（~120GB 需要），Yocto 构建应在 Laptop 上进行。
 
 ### 硬件需求
 
@@ -247,17 +400,27 @@ bitbake qcom-multimedia-image
 
 ## Work Directory Layout
 
+项目根目录 = `CLAUDE.md` 所在目录。两端目录路径不同但结构一致：
+
 ```
-~/work/2026/xenomai/
+$PROJECT_ROOT/
 ├── CLAUDE.md              ← this file
+├── STEP-BY-STEP.md        ← 详细操作手册
 ├── linux-dovetail/         ← dovetail kernel tree (6.6.69 + dovetail)
 ├── qcom/                   ← Qualcomm downstream kernel (6.6.119)
 ├── xenomai/                ← Xenomai 3.3.x userspace + kernel cobalt
 ├── meta-qcom-realtime/     ← reference Yocto layer
-├── patches-dovetail/       ← [to generate] extracted dovetail patches
-├── build/                  ← [to create] yocto build output
-└── meta-qcom-xenomai/      ← [to create] our deliverable Yocto layer
+├── patches-dovetail/       ← extracted dovetail patches
+├── notes/                  ← 笔记和文档
+│   └── boardcontrol/       ← 板子控制相关文档
+├── build/                  ← [future] yocto build output (Laptop only)
+└── meta-qcom-xenomai/      ← [future] deliverable Yocto layer
 ```
+
+| 机器 | PROJECT_ROOT |
+|------|-------------|
+| Laptop | `/home/richard/work/2026/xenomai/` |
+| RB3 server | `/home/rb3/work/2026/xenomai/` |
 
 ## My Role (Claude Code / Claude in this project)
 
@@ -337,30 +500,24 @@ Layer 1: 架构适配 (ARM64/ARM/x86 的 syscall/trap/fpu 重路由)
 
 ---
 
-## Current State (2026-05-11)
+## Current State (2026-05-19)
 
-- [x] All repos cloned locally
+### 通用进度
+
+- [x] All repos cloned (both Laptop and RB3 server)
 - [x] Versions identified: dovetail 6.6.69, qcom 6.6.119
 - [x] Reference layer (meta-qcom-realtime) analyzed
 - [x] **Phase 1 done**: 提取 Dovetail 补丁 (171 patches + 8 merge refs + 1 combined diff)
-- [x] **远程访问就绪**: RB3 Gen2 Vision Kit 远程 ADB 可用，见 [REMOTE-ACCESS.md](notes/boardcontrol/REMOTE-ACCESS.md)
-- [x] **板子已确认**: Vision Kit (不是 Core Kit), QIMP SDK, 当前内核 6.6.28
+- [x] 板子已确认: RB3 Gen2 Vision Kit, QIMP SDK, 当前内核 6.6.28
+- [x] RB3 server (`rb3dev`) 可通过 SSH 访问，并通过 USB+WiFi 继电器控制板子
 - [ ] **Step 0**: linux-dovetail x86_64 + Xenomai 基线验证 (在 QEMU 跑 latency)
 - [ ] **Step 1**: qcom x86_64 练手 (熟悉 git am 冲突处理)
 - [ ] **Step 2**: qcom ARM64 正式打补丁
 - [ ] **Step 3**: 编译通过 + QCOM 特有适配
 - [ ] **Step 4**: Yocto layer 化
 
-### 远程板子信息
+### 板子访问（从 RB3 server）
 
-| 项目 | 值 |
-|------|-----|
-| 型号 | RB3 Gen2 **Vision Kit** (带 Vision Mezzanine + 双摄像头) |
-| SDK | **QIMP** (Qualcomm Intelligent Multimedia Product) |
-| DISTRO | `qcom-wayland 1.0` |
-| 当前内核 | `6.6.28-01890-g350dfd604d2f` (2024-06-19, PREEMPT) |
-| MACHINE (Yocto) | `qcs6490-rb3gen2-vision-kit` |
-| USB 访问 | 05c6:9135, 3 interfaces (DIAG + QMI + ADB), 无 CDC ACM 串口 |
-| 串口 console | **暂缺**, 需物理 UART 线 → 向客户申请 |
+板子通过 RB3 server 的 USB 直连，支持 ADB 和 WiFi 继电器控制。
 
-→ 详细操作命令见 **[STEP-BY-STEP.md](STEP-BY-STEP.md)**
+→ 详细操作命令见 **[STEP-BY-STEP.md](STEP-BY-STEP.md)** 和 **[notes/boardcontrol/REMOTE-ACCESS.md](notes/boardcontrol/REMOTE-ACCESS.md)**
