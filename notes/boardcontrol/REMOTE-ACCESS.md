@@ -1,5 +1,7 @@
 # RB3 Gen2 Remote Access Guide
 
+> **快捷方式**: 大部分操作可用 `./boardctl.sh <cmd>` 完成，参见 `./boardctl.sh help`。
+
 ## Host
 
 SSH to: `rb3@rb3dev` (remote Linux machine with RB3 Gen2 connected via USB)
@@ -99,19 +101,26 @@ adb devices          # Should show: 5e90b593   device
 adb shell            # Enter board shell
 ```
 
-## Board Info (verified 2026-05-11)
+## Board Info (verified 2026-05-19, via serial console)
 
 | Item | Value |
 |------|-------|
 | Kit type | **Vision Kit** (not Core Kit) |
 | SDK | **QIMP** (Qualcomm Intelligent Multimedia Product) |
-| SoC | QCS6490 |
+| SoC | QCS6490 (Chip Ver 1.0) |
+| RAM | 6 GB LP4 DDR (2048MB + 4096MB) |
+| UFS | SAMSUNG KM2L9001CM-B518 |
+| PMIC | A:2.0 B:1.0 C:2.2 I:1.0 |
+| Hypervisor | Gunyah (version: gunyah-0145f4e11) |
+| UEFI | 6.0.240605.BOOT.MXF.1.0.c1-00134-KODIAKLA-2 |
 | Machine (Yocto) | `qcs6490-rb3gen2-vision-kit` |
-| DISTRO | `qcom-wayland 1.0` |
+| DISTRO | `qcom-wayland 1.0` (systemd-boot 254.4 → UKI) |
 | Current kernel | `6.6.28-01890-g350dfd604d2f` (2024-06-19, PREEMPT) |
-| USB ID | `05c6:9135` |
+| USB ID | `05c6:9135` (Normal), `05c6:9008` (QDL/EDL) |
 | USB interfaces | DIAG (ff/30) + QMI (ff/70) + ADB (42/01) — no CDC ACM serial |
-| Serial console | **Missing**, need physical UART cable |
+| Serial adapter | **Prolific PL2303GD** (USB `067b:23a3`) → `/dev/ttyACM0` @ 115200 8N1 |
+| Serial access | `sudo cat /dev/ttyACM0` (needs root or `dialout` group) |
+| Current issue | Kernel Panic @ 1.85s: "Attempted to kill init!" — board boot loops, ADB unavailable |
 
 To identify on a new board:
 
@@ -126,10 +135,29 @@ adb shell uname -a
 # Check kernel version
 ```
 
+## Serial Console
+
+Board UART connected via Prolific PL2303GD USB serial adapter (`067b:23a3` → `/dev/ttyACM0`, 115200 8N1).
+
+```bash
+# 实时串口 console
+sudo stty -F /dev/ttyACM0 115200
+sudo cat /dev/ttyACM0 | tr "\r" "\n"
+
+# 或用 boardctl.sh
+./boardctl.sh console
+
+# Power cycle + 抓取完整 boot log
+./boardctl.sh serial-boot
+```
+
+QDL 模式 (9008) 时串口无输出。
+
 ## Troubleshooting
 
 | Symptom | Likely Cause | Fix |
 |---------|-------------|-----|
+| Board USB (05c6:9135) never appears after power on | Kernel panic during boot (init exit) | Check serial output: `./boardctl.sh serial-boot` |
 | Bus 5 empty | RB3 not powered | Power ON relay |
 | Device visible but Driver=[none] | Normal, no kernel driver needed | Use ADB, not a bug |
 | `adb devices` shows "no permissions" | Missing udev rules or stale daemon | Add udev rules + `adb kill-server && sudo adb start-server` |

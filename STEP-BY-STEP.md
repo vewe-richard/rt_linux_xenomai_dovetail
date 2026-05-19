@@ -390,6 +390,7 @@ bitbake qcom-multimedia-image
 
 | 脚本 | 路径 | 用途 |
 |------|------|------|
+| boardctl.sh | `boardctl.sh` | 板子交互：电源、串口、ADB、QDL、内核推送 |
 | prepare-kernel.sh | `xenomai/scripts/prepare-kernel.sh` | 将 Xenomai cobalt 集成到内核树 |
 | patch 系列 | `patches-dovetail/0*.patch` | 171 个 dovetail 补丁 |
 | merge 参考 | `patches-dovetail/merge-*.patch` | 8 个 merge commit 的冲突解决参考 |

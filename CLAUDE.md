@@ -125,12 +125,17 @@ adb devices
 
 ### 串口 Console
 
-板子 UART 串口路径：`/dev/ttyACM0`，115200 波特率。QDL 模式 (9008) 时串口无输出。
+板子 UART 通过 **Prolific PL2303GD** USB 串口适配器连接（USB ID: `067b:23a3`，VIA Labs USB Hub 下游）。
+UART 路径：`/dev/ttyACM0`，**115200 8N1**。QDL 模式 (9008) 时串口无输出。
+
+**注意**：`/dev/ttyACM0` 默认权限需要 `sudo`（或把用户加入 `dialout` 组）。
 
 ```bash
-stty -F /dev/ttyACM0 115200
-cat /dev/ttyACM0 | tr "\r" "\n"
+sudo stty -F /dev/ttyACM0 115200
+sudo cat /dev/ttyACM0 | tr "\r" "\n"
 ```
+
+**推荐**：用 `./boardctl.sh console` 或 `./boardctl.sh serial-boot` 自动处理权限。
 
 ### 板子 USB 模式
 
@@ -157,20 +162,44 @@ adb shell "tar xzf /var/volatile/kernel-modules.tgz -C /lib/modules/"
 
 重要：替换 `/boot/Image` 无效果，UEFI 不使用 rootfs 中的 `/boot/` 目录。
 
-### 当前板子状态（2026-05-11 确认）
+### 当前板子状态（2026-05-19 串口验证）
 
 | 项目 | 值 |
 |------|------|
 | Kit 型号 | RB3 Gen2 **Vision Kit**（带 Vision Mezzanine + 双摄像头）|
 | SDK | **QIMP** (Qualcomm Intelligent Multimedia Product) |
-| SoC | QCS6490 |
+| SoC | QCS6490 (Chip Ver 1.0, JTAG ID 0x001980e1) |
+| RAM | **6 GB** (Rank 0: 2048MB + Rank 1: 4096MB, LP4 DDR @ 1555 MHz) |
+| UFS | SAMSUNG KM2L9001CM-B518 (Gear 4, LUN 1 boot) |
+| PMIC | A:2.0 B:1.0 C:2.2 I:1.0 (PM8 0x4) |
+| Serial Number | **0x5E90B593** |
+| Hypervisor | Gunyah (cold boot, version: gunyah-0145f4e11) |
+| UEFI | 6.0.240605.BOOT.MXF.1.0.c1-00134-KODIAKLA-2 (2024-06-05) |
 | 当前内核 | `6.6.28-01890-g350dfd604d2f` (2024-06-19, PREEMPT) |
-| DISTRO | `qcom-wayland 1.0` |
+| Kernel cmdline | `root=/dev/disk/by-partlabel/system rw rootwait console=ttyMSM0,115200n8 earlycon ...` |
+| DISTRO | `qcom-wayland 1.0` (systemd-boot 254.4 → UKI `uki.efi`) |
 | MACHINE (Yocto) | `qcs6490-rb3gen2-vision-kit` |
-| USB ID | `05c6:9135` |
-| ESP partition | `sda7` (512MB FAT32) |
+| USB ID | `05c6:9135` (Normal), `05c6:9008` (QDL/EDL) |
+| ESP partition | `sda7` (512MB FAT32, UUID 03BA604B-...) |
 | UKI path | `/EFI/Linux/uki.efi` (41MB) |
-| 串口 console | **暂缺**（需物理 UART 线 → 向客户申请）|
+| 串口 adapter | **Prolific PL2303GD** (USB `067b:23a3` → `/dev/ttyACM0` @ 115200 8N1) |
+| Boot chain | PBL → SBL1 → Gunyah Hypervisor → UEFI → systemd-boot → Linux |
+| 当前问题 | **Kernel Panic** @ 1.85s: "Attempted to kill init! exitcode=0x00000200" |
+| | → 板子 boot loop，ADB 永远出不来，需修复 rootfs/init |
+
+### 板子管理脚本
+
+`boardctl.sh` 提供交互式环境管理，详见 `./boardctl.sh help`。
+
+```bash
+./boardctl.sh status        # 全貌：继电器、USB、ADB、串口
+./boardctl.sh power on/off/cycle  # 电源控制
+./boardctl.sh usb reset     # USB Hub 重置
+./boardctl.sh serial-boot   # Power cycle + 抓取串口 boot log
+./boardctl.sh console       # 实时串口 console
+./boardctl.sh enter-qdl     # 自动进入 QDL 模式
+./boardctl.sh push-kernel <Image> [modules.tgz]  # 推送新内核
+```
 
 ## OCR Screenshot Tool — 图片文字提取
 
