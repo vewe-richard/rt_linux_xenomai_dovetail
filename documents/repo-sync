@@ -1,0 +1,28 @@
+#!/bin/bash
+set -e
+
+ROOT=${1:-/home/rb3/work/2026/xenomai}
+mkdir -p "$ROOT"
+cd "$ROOT"
+
+echo "=== Cloning repos into $ROOT ==="
+
+git clone --depth=200 -b v6.6.y-dovetail \
+    https://gitlab.com/Xenomai/linux-dovetail.git linux-dovetail &
+
+git clone --depth=100 -b kernel.qclinux.1.0.r1-rel \
+    https://git.codelinaro.org/clo/la/kernel/qcom.git qcom &
+
+git clone -b stable/v3.3.x \
+    https://gitlab.com/Xenomai/xenomai3/xenomai.git xenomai &
+
+git clone -b scarthgap \
+    https://github.com/qualcomm-linux/meta-qcom-realtime.git meta-qcom-realtime &
+
+wait
+
+echo ""
+echo "=== Done ==="
+for d in linux-dovetail qcom xenomai meta-qcom-realtime; do
+    echo "$d: $(git -C $d branch --show-current)  $(git -C $d log --oneline -1)"
+done
