@@ -12,5 +12,6 @@ xenomai/
 *.cmd
 Module.symvers
 modules.order
-documents/
 qcom-build/
+documents/build.pdf
+documents/yocto.pdf
