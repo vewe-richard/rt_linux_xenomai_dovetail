@@ -162,30 +162,36 @@ adb shell "tar xzf /var/volatile/kernel-modules.tgz -C /lib/modules/"
 
 重要：替换 `/boot/Image` 无效果，UEFI 不使用 rootfs 中的 `/boot/` 目录。
 
-### 当前板子状态（2026-05-19 串口验证）
+### 当前板子状态（2026-05-19 QLI 1.8 烧录成功）
 
 | 项目 | 值 |
 |------|------|
 | Kit 型号 | RB3 Gen2 **Vision Kit**（带 Vision Mezzanine + 双摄像头）|
 | SDK | **QIMP** (Qualcomm Intelligent Multimedia Product) |
+| QLI 版本 | **1.8** (Ver.1.1, qim-product-sdk 2.3.1) |
 | SoC | QCS6490 (Chip Ver 1.0, JTAG ID 0x001980e1) |
 | RAM | **6 GB** (Rank 0: 2048MB + Rank 1: 4096MB, LP4 DDR @ 1555 MHz) |
 | UFS | SAMSUNG KM2L9001CM-B518 (Gear 4, LUN 1 boot) |
 | PMIC | A:2.0 B:1.0 C:2.2 I:1.0 (PM8 0x4) |
 | Serial Number | **0x5E90B593** |
-| Hypervisor | Gunyah (cold boot, version: gunyah-0145f4e11) |
-| UEFI | 6.0.240605.BOOT.MXF.1.0.c1-00134-KODIAKLA-2 (2024-06-05) |
-| 当前内核 | `6.6.28-01890-g350dfd604d2f` (2024-06-19, PREEMPT) |
+| Host 工具链 | GCC 13.4.0, Binutils 2.42.0 |
+| Hypervisor | Gunyah (cold boot) |
+| XBL | `BOOT.MXF.1.0.c1-00475-KODIAKLA-1` (2026-03-06) |
+| UEFI | `6.0.260306.BOOT.MXF.1.0.c1-00475-KODIAKLA-1` (2026-03-06) |
+| **当前内核** | **`6.6.119-qli-1.8-ver.1.1-06201-g380a343250d3-dirty`** (2026-03-18, PREEMPT, aarch64) |
 | Kernel cmdline | `root=/dev/disk/by-partlabel/system rw rootwait console=ttyMSM0,115200n8 earlycon ...` |
-| DISTRO | `qcom-wayland 1.0` (systemd-boot 254.4 → UKI `uki.efi`) |
+| DISTRO | `qcom-wayland` (OSTree-based UKI boot) |
 | MACHINE (Yocto) | `qcs6490-rb3gen2-vision-kit` |
 | USB ID | `05c6:9135` (Normal), `05c6:9008` (QDL/EDL) |
-| ESP partition | `sda7` (512MB FAT32, UUID 03BA604B-...) |
-| UKI path | `/EFI/Linux/uki.efi` (41MB) |
+| ADB | `5e90b593 device` — **正常** |
+| ESP partition | `sda7` (512MB FAT32) |
+| UKI path | OSTree: `ostree/poky-<hash>/vmlinuz-6.6.119-...` |
 | 串口 adapter | **Prolific PL2303GD** (USB `067b:23a3` → `/dev/ttyACM0` @ 115200 8N1) |
-| Boot chain | PBL → SBL1 → Gunyah Hypervisor → UEFI → systemd-boot → Linux |
-| 当前问题 | **Kernel Panic** @ 1.85s: "Attempted to kill init! exitcode=0x00000200" |
-| | → 板子 boot loop，ADB 永远出不来，需修复 rootfs/init |
+| Boot chain | PBL → SBL1 → Gunyah Hypervisor → UEFI → systemd-boot → Linux — **全链路 OK** |
+| 状态 | **正常运行，kernel 6.6.119 就位，可开始 Dovetail 补丁** |
+
+> **重要**: 6.6.119 正是打 Dovetail 补丁的目标内核版本。QLI 1.4 Core/Vision Kit XBL 不兼容 (Error 65)，
+> QLI 1.8 Vision Kit XBL 修复了该问题。详细烧录经验见 `notes/boardcontrol/flash-qli1.4.md`。
 
 ### 板子管理脚本
 
