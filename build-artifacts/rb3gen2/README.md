@@ -5,29 +5,43 @@ Dovetail + Xenomai Cobalt kernel on RB3 Gen2 Vision Kit.
 
 ## Files
 
-- `init` — initramfs init script (OSTree-aware, finds deployment, switch_root)
-- `busybox-arm64` — statically linked busybox v1.36.1 for aarch64
-- `kernel-config` — working kernel .config from original QLI 1.8 board kernel
-- `initrd.img.gz` — pre-built initrd CPIO gzip archive (~1.2MB)
+| File | Description |
+|------|-------------|
+| `initramfs/` | Initramfs source tree (persistent, survives reboots) |
+| `initramfs/init` | OSTree-aware init script (switch_root) |
+| `initramfs/bin/busybox` | Static busybox v1.36.1 for aarch64 |
+| `initramfs/lib/firmware/` | QCOM firmware files (qupv3fw.elf) |
+| `initrd.img.gz` | Pre-built initrd CPIO gzip archive |
+| `kernel-config` | Working kernel .config from original QLI 1.8 board kernel |
+| `rebuild-initrd.sh` | Script to rebuild initrd from initramfs/ source |
 
 ## Rebuild initrd
 
 ```bash
-mkdir -p /tmp/initramfs/{bin,dev,proc,sys,etc,tmp}
-cp busybox-arm64 /tmp/initramfs/bin/busybox
-cd /tmp/initramfs/bin
-for cmd in sh ls cat mount cp echo sleep mknod mdev grep dmesg reboot mkdir seq head; do
-  ln -sf busybox $cmd
-done
-ln -sf busybox cttyhack
-ln -sf busybox switch_root
-cp ../init /tmp/initramfs/init
-chmod +x /tmp/initramfs/init
-cd /tmp/initramfs && find . | cpio -o -H newc | gzip > initrd.img.gz
+./rebuild-initrd.sh
+# → initrd.img.gz
 ```
 
-## Kernel Config Notes
+## Kernel config
+
+```bash
+cd ../../qcom
+cp ../build-artifacts/rb3gen2/kernel-config .config
+
+# Required options
+./scripts/config --enable CONFIG_IRQ_PIPELINE
+./scripts/config --enable CONFIG_DOVETAIL
+./scripts/config --enable CONFIG_XENOMAI
+./scripts/config --disable CONFIG_QCOM_WDT
+./scripts/config --disable CONFIG_QCOM_WDT_CORE
+./scripts/config --set-str CONFIG_INITRAMFS_SOURCE $(pwd)/../build-artifacts/rb3gen2/initramfs
+./scripts/config --enable CONFIG_BLK_DEV_INITRD
+make ARCH=arm64 olddefconfig
+make -j8 ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu-
+```
+
+## Notes
 
 - `CONFIG_QCOM_WDT=n` and `CONFIG_QCOM_WDT_CORE=n` MUST be disabled
 - `CONFIG_BLK_DEV_INITRD=y` MUST be enabled
-- `CONFIG_INITRAMFS_SOURCE` should point to initramfs directory
+- Run `prepare-kernel.sh` first if Xenomai sources are not yet linked
