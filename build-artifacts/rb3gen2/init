@@ -1,0 +1,51 @@
+#!/bin/sh
+
+mount -t proc none /proc
+mount -t sysfs none /sys
+mount -t devtmpfs none /dev
+
+echo "=== initramfs ready ===" > /dev/kmsg
+echo "Kernel: $(cat /proc/version)" > /dev/kmsg
+echo "V" > /dev/watchdog 2>/dev/null
+
+# Wait for root device
+echo "Waiting for root device..." > /dev/kmsg
+for i in $(busybox seq 1 30); do
+  if [ -b /dev/sda3 ]; then
+    echo "Found /dev/sda3 after ${i}s" > /dev/kmsg
+    break
+  fi
+  sleep 1
+done
+
+if [ -b /dev/sda3 ]; then
+  busybox mkdir -p /newroot
+  mount -t ext4 /dev/sda3 /newroot 2>/dev/kmsg
+  
+  # OSTree: find the actual deployment root
+  OSTREE_DEPLOY=$(busybox ls -d /newroot/ostree/deploy/poky/deploy/*.0 2>/dev/null | head -1)
+  
+  if [ -n "$OSTREE_DEPLOY" ] && [ -d "$OSTREE_DEPLOY/sbin" ]; then
+    echo "OSTree deployment: $OSTREE_DEPLOY" > /dev/kmsg
+    
+    # Bind mount the deployment as the real root
+    busybox mkdir -p /realroot
+    mount --bind "$OSTREE_DEPLOY" /realroot
+    
+    mount -t proc none /realroot/proc
+    mount -t sysfs none /realroot/sys
+    mount -o bind /dev /realroot/dev
+    
+    echo "Switching root to OSTree deployment..." > /dev/kmsg
+    exec switch_root /realroot /sbin/init
+  fi
+  
+  echo "OSTree deploy not found, mount failed" > /dev/kmsg
+fi
+
+# Fallback shell
+echo "Falling back to shell" > /dev/kmsg
+while true; do
+  /bin/cttyhack /bin/sh
+  sleep 1
+done
