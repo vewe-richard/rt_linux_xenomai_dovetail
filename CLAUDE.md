@@ -556,3 +556,5 @@ Layer 1: 架构适配 (ARM64/ARM/x86 的 syscall/trap/fpu 重路由)
 板子通过 RB3 server 的 USB 直连，支持 ADB 和 WiFi 继电器控制。
 
 → 详细操作命令见 **[STEP-BY-STEP.md](STEP-BY-STEP.md)** 和 **[notes/boardcontrol/REMOTE-ACCESS.md](notes/boardcontrol/REMOTE-ACCESS.md)**
+
+→ 内核编译与 initramfs 部署见 **[notes/boardcontrol/qcom-kernel-build-and-deploy.md](notes/boardcontrol/qcom-kernel-build-and-deploy.md)**
