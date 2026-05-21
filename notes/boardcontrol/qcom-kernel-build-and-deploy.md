@@ -216,6 +216,43 @@ make -j8 ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu-
 > `CONFIG_BOOT_CONFIG` 在某些情况下会强制 `CONFIG_BLK_DEV_INITRD=y`，
 > 但禁用 BOOT_CONFIG 后 BLK_DEV_INITRD 保持 y 不受影响。
 
+## Kernel Backup & Recovery (No-QDL Fast Iteration)
+
+每次改内核后不再需要 QDL 恢复。备份原厂内核到 ESP，测试失败时串口恢复。
+
+### 一次设置
+
+```bash
+# 板子正常启动（原厂内核 + ADB）后执行一次:
+adb shell "
+KERNEL_ESP=/boot/ostree/poky-71d57.../vmlinuz-6.6.119-...
+cp \$KERNEL_ESP /boot/ostree/original-vmlinuz.backup
+
+cat > /boot/ostree/recover-original.sh << 'EOF'
+#!/bin/sh
+echo 'Restoring original kernel...'
+cp /boot/ostree/original-vmlinuz.backup /boot/ostree/poky-71d57.../vmlinuz-6.6.119-...
+sync
+echo 'Done. Run: reboot -f'
+EOF
+chmod +x /boot/ostree/recover-original.sh
+"
+```
+
+### 迭代流程
+
+```
+push new kernel (ADB) → reboot
+  ├── 成功 → 继续迭代
+  └── 失败 → 串口: /boot/ostree/recover-original.sh && reboot -f
+        → 原厂内核回来 → ADB 可用 → 继续迭代
+```
+
+> **关键**: 备份放在 ESP (`/boot/ostree/`) 而不是 `/root/` 或 `/var/persist/`。
+> 原因见下方"常见错误"。
+
+## 常见错误（已踩坑）
+
 ### Step 4: 创建外部 initrd 文件
 
 ```bash
@@ -360,6 +397,41 @@ sudo qdl prog_firehose_ddr.elf rawprogram0-gpt.xml patch0.xml rawprogram3.xml pa
 11. **vfat ESP 写入不可靠** — mount → cp → sync → umount 是最可靠方式
 12. **板子 panic 后通过 QDL 恢复** — 9008 模式始终可用，是最终安全网
 13. **USB gadget 失效是 firmware/PHY 问题** — 不影响内核启动和串口登录
+
+## 常见错误（已踩坑，避免重犯）
+
+### 1. 备份放 /root/ → 重启丢失
+- **错误**: `adb shell "cp kernel /root/backup/"` — 以为 `/root/` 在 ext4 上
+- **事实**: Dovetail 内核通过 initramfs + switch_root 启动后，`/` 是 **tmpfs overlay**，/root/ 内重启即丢失
+- **修复**: 备份放 ESP (`/boot/ostree/`) 或 `/var/persist/`（但后者只有 30MB）
+
+### 2. /var/persist/ 空间不足
+- **错误**: 43MB 内核备份放 `/var/persist/`（30MB 分区，Xenomai 已占 1.2MB）
+- **事实**: `cp` 部分成功（只写了 12MB），脚本 `cat >` 写了 0 字节
+- **修复**: ESP 有 512MB，放 ESP
+
+### 3. ESP vfat 写入不可靠
+- **错误**: 直接用 `adb push` 到 `/boot/ostree/.../vmlinuz`
+- **事实**: vfat 通过 ADB 推可能静默失败（内核版本不变、文件未替换）
+- **修复**: `mount /dev/sda1 /mnt && cp /var/volatile/new-image $KERNEL && sync && umount /mnt`
+
+### 4. `git apply` 对 symlink→file 静默失败
+- **错误**: `git apply dovetail-combined.patch` 返回 0 但文件未创建
+- **事实**: typechange (symlink→file) 的 diff 被 git apply 跳过
+- **修复**: 用 `patch -p1 < file.patch`
+
+### 5. CONFIG_INITRAMFS_SOURCE 被 make 清空
+- **错误**: `./scripts/config --set-str CONFIG_INITRAMFS_SOURCE /tmp/initramfs` 后 `make` 完了发现是空字符串
+- **修复**: 编译后必须 `grep CONFIG_INITRAMFS_SOURCE .config` 验证
+
+### 6. CONFIG_BLK_DEV_INITRD=n 导致嵌入 initramfs 不加载
+- **错误**: 想禁用外部 initrd，但嵌入 initramfs 也不工作了
+- **事实**: 需要 `CONFIG_BLK_DEV_INITRD=y`
+
+### 7. QDL 恢复后忘记同时推送 initrd
+- **错误**: QDL restore 写入空 initrd，然后只推送 kernel Image
+- **结果**: `Kernel panic - VFS: Unable to mount root fs`
+- **修复**: 每次 QDL restore 后，必须 kernel + initrd 一起推送
 
 ## QLI 1.8 OSTree 启动布局
 
