@@ -1,0 +1,25 @@
+From b85b7affabe5cc384606796fbb8302c6ae9d009c Mon Sep 17 00:00:00 2001
+From: Philippe Gerum <rpm@xenomai.org>
+Date: Sat, 28 Sep 2024 18:36:24 +0200
+Subject: [PATCH 158/178] net: dovetail: select PAGE_POOL from PAGE_POOL_OOB
+
+Signed-off-by: Philippe Gerum <rpm@xenomai.org>
+---
+ net/Kconfig | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/net/Kconfig b/net/Kconfig
+index 22309a4d07..7e9eb8a78d 100644
+--- a/net/Kconfig
++++ b/net/Kconfig
+@@ -476,6 +476,7 @@ config PAGE_POOL
+ 
+ config PAGE_POOL_OOB
+ 	def_bool n
++	select PAGE_POOL
+ 
+ config PAGE_POOL_STATS
+ 	default n
+-- 
+2.43.0
+
