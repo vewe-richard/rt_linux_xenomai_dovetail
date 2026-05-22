@@ -203,7 +203,7 @@ sudo resize2fs /dev/ubuntu-vg/ubuntu-lv
 
 | 项目 | 值 |
 |------|------|
-| 固件包 | `x86-qcom-6.6.119-QLI.1.8-Ver.1.1_qim-product-sdk-2.3.1.zip` |
+| 下载 URL | `https://artifacts.codelinaro.org/artifactory/qli-ci/flashable-binaries/qimpsdk/qcs6490-rb3gen2-vision-kit/x86-qcom-6.6.119-QLI.1.8-Ver.1.1_qim-product-sdk-2.3.1.zip` |
 | QLI 版本 | **1.8** |
 | 内核版本 | **6.6.119** |
 | 机器配置 | `qcs6490-rb3gen2-vision-kit` |

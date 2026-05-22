@@ -545,11 +545,12 @@ Layer 1: 架构适配 (ARM64/ARM/x86 的 syscall/trap/fpu 重路由)
 - [x] **Phase 1 done**: 提取 Dovetail 补丁 (171 patches + 8 merge refs + 1 combined diff)
 - [x] 板子已确认: RB3 Gen2 Vision Kit, QIMP SDK, 当前内核 6.6.28
 - [x] RB3 server (`rb3dev`) 可通过 SSH 访问，并通过 USB+WiFi 继电器控制板子
-- [ ] **Step 0**: linux-dovetail x86_64 + Xenomai 基线验证 (在 QEMU 跑 latency)
-- [ ] **Step 1**: qcom x86_64 练手 (熟悉 git am 冲突处理)
-- [ ] **Step 2**: qcom ARM64 正式打补丁
-- [ ] **Step 3**: 编译通过 + QCOM 特有适配
-- [ ] **Step 4**: Yocto layer 化
+- [x] **Step 0**: linux-dovetail x86_64 + Xenomai 基线验证 (在 QEMU 跑 latency) — 已完成 2026-05-16
+- [x] **Step 1**: qcom x86_64 练手 (熟悉 git am 冲突处理) — 跳过, 直接 ARM64
+- [x] **Step 2**: qcom ARM64 正式打补丁 — ✅ Dovetail + Xenomai Cobalt 编译通过并启动
+- [x] **Step 3**: 编译通过 + QCOM 特有适配 — ✅ latency ~20µs on RB3 Gen2
+- [x] **Phase 0**: Yocto QLI 1.8 基线 image 构建 — ✅ `qcom-minimal-image` 构建+烧录验证
+- [ ] **Step 4**: Yocto layer 化 — meta-qcom-xenomai
 
 ### 板子访问（从 RB3 server）
 
@@ -558,3 +559,15 @@ Layer 1: 架构适配 (ARM64/ARM/x86 的 syscall/trap/fpu 重路由)
 → 详细操作命令见 **[STEP-BY-STEP.md](STEP-BY-STEP.md)** 和 **[notes/boardcontrol/REMOTE-ACCESS.md](notes/boardcontrol/REMOTE-ACCESS.md)**
 
 → 内核编译与 initramfs 部署见 **[notes/boardcontrol/qcom-kernel-build-and-deploy.md](notes/boardcontrol/qcom-kernel-build-and-deploy.md)**
+
+→ Yocto Phase 0 构建见 **[notes/boardcontrol/phase0-baseline-image-validation.md](notes/boardcontrol/phase0-baseline-image-validation.md)**
+
+### Yocto Workspace (rb3dev)
+
+| 项目 | 路径 |
+|------|------|
+| Workspace | `~/xenomai-test/` |
+| Layers | `~/xenomai-test/layers/` |
+| Build output | `~/xenomai-test/build-qcom-wayland/` |
+| Deploy images | `~/xenomai-test/build-qcom-wayland/tmp-glibc/deploy/images/qcs6490-rb3gen2-vision-kit/qcom-minimal-image/` |
+| Build cmd | `cd ~/xenomai-test && EXTRALAYERS="meta-qcom-realtime meta-qcom-test" MACHINE=qcs6490-rb3gen2-vision-kit DISTRO=qcom-wayland source setup-environment && bitbake qcom-minimal-image` |

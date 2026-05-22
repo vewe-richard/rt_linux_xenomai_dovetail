@@ -2,7 +2,7 @@
 
 **Date**: 2026-05-22
 **Goal**: Build QLI 1.8 `qcom-minimal-image` on rb3dev and flash to RB3 Gen2 Vision Kit, confirming normal boot.
-**Status**: Pending
+**Status**: ✅ Completed — 2026-05-22
 
 ## Context (for the AI executing this)
 
@@ -261,3 +261,71 @@ After successful validation:
 - The `qcom-minimal-image/` directory on rb3dev serves as the baseline
 - Proceed to Phase 1: create `meta-qcom-xenomai` layer
 - Phase 2: repeat this process with the Xenomai image, compare results
+
+---
+
+## Execution Results (2026-05-22)
+
+### Build
+
+| Item | Value |
+|------|-------|
+| Workspace | `~/xenomai-test/` |
+| Disk used | 93 GB / 116 GB |
+| Build time | ~2 hours (second build with sstate cache) |
+| Image | `qcom-minimal-image` |
+| Output | 53 files, ~2 GB total |
+| system.img | 1.4 GB |
+| efi.bin | 512 MB |
+| Kernel | 6.6.119-rt67 (PREEMPT_RT) |
+
+### Build Fixes Applied
+
+1. **AppArmor**: `sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0`
+2. **LVM extend**: From 107GB to 116GB (disabled sda2 swap, extended LV)
+3. **lz4**: `sudo apt-get install lz4`
+
+### QDL Flash
+
+All partitions flashed in 2 QDL runs (no firehose timeout — system.img only 1.4GB):
+
+```
+Run 1: rawprogram0 → efi + system + GPT (LUN 0) — all succeeded
+Run 2: rawprogram1-5 → firmware + GPT (LUN 1-5) — all succeeded
+```
+
+### Board Verification
+
+| Check | Result |
+|-------|--------|
+| Boot to login | ✅ |
+| `uname -r` | `6.6.119-rt67-qli-1.8-ver.1.1-...-dirty` |
+| Rootfs marker | ✅ `/etc/jiangjqian-marker.txt` |
+| Kernel marker | ✅ `dmesg \| grep jiangjqian-test-kernel` |
+| Password | `root` / `oelinux123` |
+
+### meta-qcom-test Layer
+
+Created as learning exercise at `~/xenomai-test/layers/meta-qcom-test/`:
+
+```
+meta-qcom-test/
+├── conf/layer.conf
+├── recipes-kernel/linux/
+│   ├── linux-qcom-custom-rt_6.6.bbappend    # SRC_URI:append patch
+│   └── linux-qcom-custom-rt/
+│       └── 0001-init-add-custom-marker.patch  # kernel patch
+├── recipes-qcom/images/
+│   └── qcom-minimal-image.bbappend           # IMAGE_INSTALL:append
+└── recipes-test/custom-marker/
+    ├── custom-marker_1.0.bb                  # simple recipe
+    └── files/marker.txt                      # installed to /etc/
+```
+
+Key learning: `SRC_URI:append = " file://..."` needs leading space
+when base recipe's SRC_URI ends without whitespace.
+
+### Disk Cleanup
+
+After build, `rm -rf build-qcom-wayland/tmp-glibc/work/` frees ~30 GB.
+Source downloads in `downloads/` (15 GB) can also be removed if not rebuilding.
