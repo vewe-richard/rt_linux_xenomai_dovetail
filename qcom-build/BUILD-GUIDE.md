@@ -278,15 +278,114 @@ mkdir -p /work/build-qcom-wayland
 build-qcom-wayland/tmp-glibc/deploy/images/qcs6490-rb3gen2-vision-kit/
 ```
 
-## 10. 后续计划
+## 10. Dovetail + Xenomai Cobalt 内核（2026-05-21 更新）
 
-- [x] `qcom-minimal-image` 编译通过
-- [ ] 验证 `qcom-multimedia-image` 编译（需 Qualcomm 账号）
-- [ ] 将 `EXTRALAYERS` 替换为 `meta-qcom-xenomai`
-- [ ] 编译带 Xenomai/Dovetail 的内核
-- [ ] 集成 Xenomai 用户态
+Yocto 构建产出的是 `PREEMPT_RT` 内核（通过 meta-qcom-realtime）。Dovetail + Xenomai Cobalt 内核采用独立编译方式，无需 Yocto 重构建。
+
+### 10.1 独立补丁方案（推荐）
+
+提供单一 `patch -p1` 文件，应用到 QCOM 内核源码树（`kernel.qclinux.1.0.r1-rel`，Linux 6.6.119）即可获得完整的 Dovetail + Xenomai Cobalt 内核。无需 `prepare-kernel.sh`，无需 Xenomai 源码树。
+
+**交付物**（位于 xenomai 仓库）：
+
+| 文件 | 大小 | 说明 |
+|------|------|------|
+| `build-artifacts/dovetail-xenomai-combined.patch` | 8.7 MB | 178 个补丁合并 — Dovetail IRQ pipeline + Xenomai Cobalt |
+| `build-artifacts/rb3gen2/initrd.img.gz` | 1.2 MB | 预构建 initramfs（OSTree 感知） |
+| `build-artifacts/rb3gen2/kernel-config` | 8.7 KB | 验证过的内核 .config |
+| `build-artifacts/rb3gen2/rebuild-initrd.sh` | — | 从源码重建 initrd |
+
+### 10.2 应用补丁并编译
+
+```bash
+cd qcom
+git checkout kernel.qclinux.1.0.r1-rel
+git checkout -b dovetail-xenomai
+
+# 方式 A: 逐补丁 git am（需要 178 个独立补丁）
+cd patches-deliverable/0521
+for p in *.patch; do git am --3way "$p" || break; done
+
+# 方式 B: 单一 combined patch（用于客户交付）
+patch -p1 < build-artifacts/dovetail-xenomai-combined.patch
+# ⚠️ 必须用 patch -p1，不能用 git apply（后者会静默跳过 symlink→file 变更）
+```
+
+### 10.3 编译内核
+
+```bash
+cd qcom
+cp ../build-artifacts/rb3gen2/kernel-config .config
+
+# 确保关键选项
+./scripts/config --enable CONFIG_IRQ_PIPELINE
+./scripts/config --enable CONFIG_DOVETAIL
+./scripts/config --enable CONFIG_XENOMAI
+./scripts/config --disable CONFIG_QCOM_WDT        # 必须禁用
+./scripts/config --disable CONFIG_QCOM_WDT_CORE   # 必须禁用
+./scripts/config --set-str CONFIG_INITRAMFS_SOURCE "$(pwd)/../build-artifacts/rb3gen2/initramfs"
+./scripts/config --enable CONFIG_BLK_DEV_INITRD
+
+make ARCH=arm64 olddefconfig
+make -j8 ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu-
+# 产物: arch/arm64/boot/Image
+```
+
+编译后验证内核版本字符串包含 `DOVETAIL`：
+```bash
+strings arch/arm64/boot/Image | grep "Linux version"
+# → Linux version 6.6.119-... (SMP PREEMPT DOVETAIL)
+```
+
+### 10.4 部署到板子
+
+参考详细文档：`notes/boardcontrol/qcom-kernel-build-and-deploy.md`
+
+简要流程：
+```bash
+# 推送内核 + initrd 到板子 tmpfs
+adb push arch/arm64/boot/Image /var/volatile/new-image
+adb push ../build-artifacts/rb3gen2/initrd.img.gz /var/volatile/new-initrd
+
+# 写入 ESP（vfat 不可靠用 adb push，必须 mount → cp → sync → umount）
+adb shell "
+mount /dev/sda1 /mnt
+cp /var/volatile/new-image /mnt/ostree/poky-<hash>/vmlinuz-6.6.119-...
+cp /var/volatile/new-initrd /mnt/ostree/poky-<hash>/initramfs-6.6.119-...img
+sync && umount /mnt
+"
+adb reboot
+```
+
+### 10.5 已知问题
+
+| 问题 | 说明 |
+|------|------|
+| QCOM WDT 必须禁用 | `bark_time=11s`，不 pet 就复位板子 |
+| `patch -p1` vs `git apply` | `git apply` 对 symlink→file typechange 静默跳过，必须用 `patch -p1` |
+| `CONFIG_INITRAMFS_SOURCE` 可能被 make 清空 | 编译后必须 `grep CONFIG_INITRAMFS_SOURCE .config` 验证 |
+| ESP vfat 写入不可靠 | 必须 `mount → cp → sync → umount`，不能用 `adb push` 直接写入 |
+
+### 10.6 相关文档
+
+| 文档 | 内容 |
+|------|------|
+| `notes/boardcontrol/standalone-patch-guide.md` | 独立补丁创建与客户交付指南 |
+| `notes/boardcontrol/qcom-kernel-build-and-deploy.md` | 内核编译、部署、恢复的详细步骤 |
+| `notes/boardcontrol/dovetail-xenomai-integration.md` | Dovetail + Xenomai Cobalt 集成执行日志 |
+| `build-artifacts/rb3gen2/README.md` | RB3 Gen2 构建产物说明 |
+| `patches-deliverable/0521/README.md` | 0521 补丁集说明 |
+
+## 11. 后续计划
+
+- [x] `qcom-minimal-image` 编译通过（Yocto）
+- [x] Dovetail + Xenomai Cobalt 内核在 RB3 Gen2 Vision Kit 上启动通过（2026-05-21）
+- [x] 独立 combined patch 交付客户（2026-05-21）
+- [x] Latency 验证: ~20 µs（2026-05-21）
+- [ ] QCOM Yocto layer 化（meta-qcom-xenomai） — 将独立补丁方案集成进 Yocto 构建流程
+- [ ] Xenomai 用户态（libcobalt, latency, etc.）集成到 Yocto rootfs
 
 ---
 
-*最后更新: 2026-05-19*
+*最后更新: 2026-05-22*
 *基于: QCOM Linux Build Guide (80-80022-254 AC) + meta-qcom-realtime README*
