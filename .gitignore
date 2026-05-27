@@ -15,3 +15,4 @@ modules.order
 qcom-build/
 documents/build.pdf
 documents/yocto.pdf
+temp/
