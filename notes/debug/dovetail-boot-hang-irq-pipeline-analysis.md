@@ -1,5 +1,21 @@
 # Dovetail Boot Hang — IRQ Pipeline Analysis
 
+> **✅ RESOLVED (2026-05-27, delivered in v0.3)**
+>
+> Two independent causes:
+> 1. **`CONFIG_PROVE_LOCKING=y` (selects `CONFIG_LOCKDEP`)** — incompatible with the
+>    Dovetail pipeline and causes the boot hang. Customer confirmed removing it makes the
+>    kernel boot. Xenomai's kconf-checklist recommends `CONFIG_LOCKDEP=n`; v0.3's
+>    `xenomai.cfg` sets it.
+> 2. **QCOM GICv2/v3 enforces `irqctx` on all IRQs** (`irqd_set_handle_enforce_irqctx()`),
+>    so `handle_irq_desc()` returns `-EPERM` during deferred in-band replay because
+>    `is_hardirq()` was false while `IRQS_DEFERRED` was still set. This silently dropped
+>    all deferred percpu IRQs including arch_timer PPI. Fixed by **patch 0176**
+>    (`irqdesc.c` + `chip.c`, three changes) in the delivered layer.
+>
+> The "Open Questions / Next Steps" sections below are the pre-resolution analysis,
+> kept for reference.
+
 Date: 2026-05-26 (initial analysis), 2026-05-27 (LOCKDEP discovery)
 
 ## Symptom

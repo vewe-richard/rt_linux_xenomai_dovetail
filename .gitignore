@@ -1,6 +1,7 @@
 tmp/
 linux-dovetail/
 meta-qcom-realtime/
+meta-qcom-xenomai/
 qcom/
 xenomai/
 *~

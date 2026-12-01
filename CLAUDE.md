@@ -441,21 +441,24 @@ bitbake qcom-multimedia-image
 $PROJECT_ROOT/
 ├── CLAUDE.md              ← this file
 ├── STEP-BY-STEP.md        ← 详细操作手册
-├── linux-dovetail/         ← dovetail kernel tree (6.6.69 + dovetail)
-├── qcom/                   ← Qualcomm downstream kernel (6.6.119)
-├── xenomai/                ← Xenomai 3.3.x userspace + kernel cobalt
+├── linux-dovetail/         ← ❌ 已删除（可 clone，见 notes/recovery-inventory.md）
+├── qcom/                   ← ❌ 已删除（可 clone，见 notes/recovery-inventory.md）
+├── xenomai/                ← ❌ 已删除（可 clone，见 notes/recovery-inventory.md）
 ├── meta-qcom-realtime/     ← reference Yocto layer
 ├── patches-dovetail/       ← extracted dovetail patches
 ├── notes/                  ← 笔记和文档
 │   └── boardcontrol/       ← 板子控制相关文档
 ├── build/                  ← [future] yocto build output (Laptop only)
-└── meta-qcom-xenomai/      ← [future] deliverable Yocto layer
+└── meta-qcom-xenomai/      ← ✅ 已交付 Yocto layer (v0.3, cloned from GitHub)
 ```
 
 | 机器 | PROJECT_ROOT |
 |------|-------------|
 | Laptop | `/home/richard/work/2026/xenomai/` |
 | RB3 server | `/home/rb3/work/2026/xenomai/` |
+
+> 三个上游源码树（`linux-dovetail/`、`qcom/`、`xenomai/`）曾被删除以腾出磁盘空间。
+> 精确版本、恢复命令与验证方法见 **[notes/recovery-inventory.md](notes/recovery-inventory.md)**。
 
 ## My Role (Claude Code / Claude in this project)
 
@@ -535,7 +538,13 @@ Layer 1: 架构适配 (ARM64/ARM/x86 的 syscall/trap/fpu 重路由)
 
 ---
 
-## Current State (2026-05-19)
+## Current State — ✅ PROJECT COMPLETED (2026-05-27)
+
+**最终交付**: `meta-qcom-xenomai` **v0.3** — https://github.com/vewe-richard/meta-qcom-xenomai/commits/v0.3/
+（私有仓库，用 `git@github.com:vewe-richard/meta-qcom-xenomai.git` 克隆；本地副本在 `meta-qcom-xenomai/`）
+
+客户 Jonathan 确认 **移除 `CONFIG_PROVE_LOCKING=y`（选中 `CONFIG_LOCKDEP`）后内核正常启动**。
+Xenomai kconf-checklist 明确建议 `CONFIG_LOCKDEP=n`，v0.3 的 `xenomai.cfg` 已固化。
 
 ### 通用进度
 
@@ -550,7 +559,24 @@ Layer 1: 架构适配 (ARM64/ARM/x86 的 syscall/trap/fpu 重路由)
 - [x] **Step 2**: qcom ARM64 正式打补丁 — ✅ Dovetail + Xenomai Cobalt 编译通过并启动
 - [x] **Step 3**: 编译通过 + QCOM 特有适配 — ✅ latency ~20µs on RB3 Gen2
 - [x] **Phase 0**: Yocto QLI 1.8 基线 image 构建 — ✅ `qcom-minimal-image` 构建+烧录验证
-- [ ] **Step 4**: Yocto layer 化 — meta-qcom-xenomai
+- [x] **Step 4**: Yocto layer 化 — ✅ 2026-05-27 交付 v0.3（prepare-kernel.sh 拆分、合并 Xenomai 3.2 配置与 kconfig-checklist）
+- [x] **最终验收**: 客户确认内核启动成功，latency ~20µs
+
+### 最终交付物（v0.3，2026-05-27）
+
+| 项目 | 内容 |
+|------|------|
+| 仓库 | `git@github.com:vewe-richard/meta-qcom-xenomai.git`（私有，tag `v0.1`/`v0.2`/`v0.3`）|
+| 内核 recipe | `recipes-kernel/linux/linux-qcom-custom-dovetail_6.6.bb`（基于 `linux-qcom-custom`，Dovetail 补丁与 Cobalt 分离应用）|
+| 补丁 | `patches/` 共 176 个：171 Dovetail + 0174/0177 交叉编译修复 + **0176 QCOM GIC deferred IRQ replay 根治** |
+| 配置 | `dovetail.cfg`（`IRQ_PIPELINE`/`DOVETAIL`）、`xenomai.cfg`（`XENOMAI`、kconfig-checklist、`LOCKDEP=n`、`NO_HZ_FULL`、`HZ_1000`、客户 3.2 遗留选项）|
+| 用户态 | `recipes-xenomai/xenomai/xenomai_3.3.bb`，源码交叉编译（非预编译包），`SRCREV` 已固定 |
+| 验证 | `uname -r` 含 `DOVETAIL`；`dmesg` 有 `IRQ pipeline: high-priority Xenomai stage added.`；Cobalt v3.3.3；`cat /proc/xenomai/version`；`latency` ~20µs |
+
+**Boot hang 结论（已解决）**：
+1. `CONFIG_PROVE_LOCKING=y` → 选中 `CONFIG_LOCKDEP`，与 Dovetail pipeline 不兼容，导致启动挂死；置 `n` 即可。
+2. QCOM GICv2/v3 对所有 IRQ 设置 `irqd_set_handle_enforce_irqctx()`，deferred in-band replay 时 `is_hardirq()` 误判，arch_timer PPI 等 percpu IRQ 被静默丢弃 — 由 **patch 0176** 三处修复（`irqdesc.c`/`chip.c`）。
+   详细分析：`notes/debug/dovetail-boot-hang-irq-pipeline-analysis.md`
 
 ### 板子访问（从 RB3 server）
 
