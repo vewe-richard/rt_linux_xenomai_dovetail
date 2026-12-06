@@ -34,7 +34,7 @@
 | 1 | 上游 x86 QEMU 验证 | Dovetail 6.18.65 + Xenomai 3.3.3 编译、启动、latency | ✅ 启动成功；空闲 latency 3350 ns |
 | 2 | 上游 arm64 交叉编译（L1） | 独立 worktree，`ARCH=arm64 -j12 Image` | ✅ 0 错误，Image 48 MB，359 个 Cobalt 符号 |
 | 3 | 上游 arm64 QEMU 启动（L2） | 自写最小 initramfs，`-smp 2` 启动 | ✅ L2 PASS：SMP、timer、proxy tick、Cobalt 全正常 |
-| 4 | QCOM 6.18.30 冲突探针 | 212 个 Dovetail patch 逐个 `git am --3way`，解冲突并编译 | ✅ 210 commits，11 处冲突，编译 0 错误 |
+| 4 | QCOM 6.18.30 冲突探针 | 212 个 Dovetail patch 逐个 `git am --3way`，解冲突并编译 | ✅ 210 补丁提交 + 1 清理提交，11 处冲突，编译 0 错误 |
 | 5 | QCOM 镜像 QEMU 启动 | 用探针产物在 QEMU virt 上启动，复用 L2 initramfs | ✅ L2 PASS：SMP 2、arch_timer 778、proxy tick 2 CPU、timer 5.01s |
 
 前 3 步验证"上游这条路本身通不通"；第 4 步验证"上游补丁能否与 QCOM BSP 拼起来"。
@@ -44,7 +44,7 @@
 | 目录 | 仓库 / 来源 | 分支 / 版本 | 当前状态 | 用途 |
 |------|-------------|-------------|----------|------|
 | `~/work/2026/xenomai/` | 项目笔记仓库 | `master` | 有 staged 文档/邮件；`notes/` 未提交 | 文档与笔记 |
-| `qcom-6.18/` | `qualcomm-linux/kernel` | `dovetail-integration`（基线 `5086fd78`，210 commits） | 17 个未提交改动（prepare-kernel） | **冲突探针主战场** |
+| `qcom-6.18/` | `qualcomm-linux/kernel` | `dovetail-integration`（基线 `5086fd78`，211 commits：210 补丁 + 1 清理） | 17 个未提交改动（prepare-kernel） | **冲突探针主战场** |
 | `linux-dovetail-6.18/` | Xenomai `linux-dovetail` | `v6.18.y-dovetail`（6.18.65） | 17 个未提交改动（编译产物 + 链接） | x86 验证树 |
 | `linux-dovetail-6.18-arm64/` | 上面仓库的 worktree | 同一 commit | 同上 | arm64 验证树 |
 | `xenomai/` | Xenomai 3.3.3 | `stable/v3.3.x` | 1 个改动：`__trace_puts` 修复 | 实时核 + prepare-kernel |
@@ -60,7 +60,7 @@
 | 名称 | SHA / 值 |
 |------|-----------|
 | QCOM 基线 | `5086fd78561b5f1a8824806decd2e9bf2cfe3d6f`（tag `qcom-6.18.y-20260615.1`，Linux 6.18.30） |
-| 集成结果 | `f23fe664cd6a9183be1a1bb126f943a428db835b`（`dovetail-integration`） |
+| 集成结果 | `7a68c4e08575d6ffb4b1e427e6bfae59af801af9`（`dovetail-integration`） |
 | Dovetail tip | `25788a6f4`（`refs/dovetail/v6.18.y-dovetail`） |
 | Dovetail patch 基线 | `78d82960`（Linux 6.18.2） |
 
@@ -105,7 +105,7 @@
 
 **结果**：
 
-- 212 个 patch → **210 个 commit**；
+- 212 个 patch → **210 个补丁提交**（另有 1 个清理提交，见完整性对比）；
 - **11 处冲突**；#179 因目标函数已被 6.18.30 删除而跳过（obsolete），
   #156 由 #95 的手工合并提前覆盖，#180 事后补应用；
 - 唯一实质冲突：`dma_ctrl_flags` 的 bit 10/11 被 QCOM
@@ -160,8 +160,8 @@ L2 PASS
 - QCOM 6.18.30 + 212 patch + Xenomai 能编译；
 - **QCOM 镜像在 QEMU arm64 启动通过（L2 PASS）**，1.8 的 GIC deferred
   replay 问题在 QEMU 上未复发；
-- **完整性对比通过**：集成树覆盖 Dovetail 权威 delta（457 文件，唯一差异是
-  故意的 DMA 位号调整），Dovetail 特征删除行残留为 0。
+- **完整性对比通过**：集成树覆盖 Dovetail 权威 delta，**文件集完全一致**
+  （457 文件），行级唯一差异是故意的 DMA 位号调整；Dovetail 特征删除行残留为 0。
 
 未验证：
 
