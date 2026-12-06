@@ -2,8 +2,9 @@
 
 > 最后更新：2026-12-06
 >
-> 目标：把 Xenomai/Dovetail 实时内核从 QLI 1.8（QCOM 6.6.119）迁移到
-> **QLI 2.0（QCOM 6.18.30 + Yocto wrynose）**，最终交付 Yocto 层并在客户硬件验证。
+> 目标：在 QLI 2.0（QCOM 6.18.30 + Yocto wrynose）上**重建 1.8 的 Xenomai/Dovetail
+> 实时方案**——以 QCOM 6.18.30 为基线，合入上游 Dovetail `v6.18.y` 补丁系列，
+> 集成 Xenomai 3.3 Cobalt，交付 Yocto 层，并在客户硬件验证。
 
 ## 一句话主线
 
@@ -83,11 +84,34 @@
 
 ### 阶段 4：QCOM 6.18.30 冲突探针
 
-- 内核：`qcom-6.18/`，分支 `dovetail-integration`
-- 212 个 patch：210 个提交；#179 obsolete 跳过；#156 由 #95 手工合并覆盖
-- 11 处冲突；唯一实质冲突是 `dma_ctrl_flags` 位号，Dovetail 的
-  `DMA_OOB_*` 顺延到 bit 12/13
-- 编译：`6.18.30-gf23fe664cd6a-dirty`，0 错误，Image 49 MB
+**目标**：把上游 Dovetail 的 212 个 patch 按顺序应用到 QCOM 6.18.30，
+量化冲突并验证集成后的内核能编译。
+
+**做法**：
+
+1. **取基线**：按 tag `qcom-6.18.y-20260615.1`（SRCREV `5086fd78`）浅克隆
+   QCOM 树，建分支 `dovetail-integration`。
+2. **生成补丁**：从 `v6.18.y-dovetail` 以 `78d82960`（Linux 6.18.2）为基线，
+   `git format-patch --first-parent --no-merges` 得到 212 个 patch。
+3. **补 base blob**：浅克隆缺少 6.18.2 的历史对象，直接 `--3way` 会报
+   `could not build fake ancestor`；先把 Dovetail 分支对象 fetch 进 QCOM 仓
+   （`--depth=800`），让 3-way 能找到补丁的改前文件。
+4. **逐个应用**：循环 `git am --3way <patch>`；成功即形成 commit，冲突则
+   人工合并后 `git add` + `git am --continue`，空补丁 `git am --skip`。
+   合并原则：**跟上游新结构、套 Dovetail 语义；两边并行新增则都保留**。
+5. **校验**：核对提交数与 patch 数、检查缺失 subject（据此发现并补回了
+   漏掉的 #180），最后编译验证。
+
+**结果**：
+
+- 212 个 patch → **210 个 commit**；
+- **11 处冲突**；#179 因目标函数已被 6.18.30 删除而跳过（obsolete），
+  #156 由 #95 的手工合并提前覆盖，#180 事后补应用；
+- 唯一实质冲突：`dma_ctrl_flags` 的 bit 10/11 被 QCOM
+  （`DMA_PREP_LOCK/UNLOCK`）和 Dovetail（`DMA_OOB_INTERRUPT/PULSE`）同时占用，
+  已把 OOB 标志顺延到 **bit 12/13**；
+- 编译：`6.18.30-gf23fe664cd6a-dirty`，0 错误，Image 49 MB，
+  359 个 Cobalt 符号；
 - 记录：[qcom-6.18.30-conflict-probe.md](qcom-6.18.30-conflict-probe.md)
 
 ## 已验证 / 未验证
