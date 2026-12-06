@@ -86,11 +86,55 @@ make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- -j12 Image
 结论：11 处手工合并没有引入编译错误，QLI 2.0 内核（QCOM 6.18.30 + Dovetail +
 Xenomai 3.3.3）可以编译通过。
 
+## QEMU 启动验证 ✅（2026-12-06）
+
+用探针产物 + L2 的最小 initramfs 在 QEMU virt 上启动：
+
+```bash
+/tmp/qemu-arm-1.16/usr/bin/qemu-system-aarch64 \
+  -M virt -cpu cortex-a57 -smp 2 -m 1G \
+  -kernel qcom-6.18/arch/arm64/boot/Image \
+  -initrd /tmp/initramfs-arm64.cpio.gz \
+  -append "console=ttyAMA0" -nographic -no-reboot
+```
+
+输出：
+
+```
+=== L2: Dovetail 6.18 + Xenomai 3.3.3 on arm64 QEMU ===
+[ OK ] uname                  6.18.30-gf23fe664cd6a-dirty
+[ OK ] xenomai version        3.3.3
+[ OK ] online cpus            0-1
+[ OK ] arch_timer IRQs        total = 778
+[ OK ] proxy tick             2 CPU(s) registered
+[ OK ] pipeline enabled       announced
+[ OK ] pipeline stage         announced
+[ OK ] Cobalt banner          present
+[ OK ] timer wakeups          5 x 1s sleep took 5.01s
+
+L2 PASS
+```
+
+| 检查项 | 结果 |
+|--------|------|
+| 启动 | 正常，检查完成后 poweroff |
+| SMP | 2 核 |
+| arch_timer PPI | 778 次中断（1.8 的 bug 特征是 0） |
+| proxy tick | CPU0/CPU1 各 1 个 |
+| timer | 5 × 1s = 5.01s |
+| dmesg | 无 `BUG`/`WARNING`/`Oops` |
+| GIC | QEMU GICv2m |
+
+**意义**：1.8 项目的 GIC deferred replay 问题（patch 0176）在 6.18.30 + 当前
+Dovetail 系列下**在 QEMU 上没有复发**。
+
+**局限**：QEMU 的 GIC 是模拟的（GICv2m），板子使用 GICv3 + 真实时序，且
+pinctrl-msm、spmi-pmic-arb、rpmh 等板级驱动只有在硬件上才会运行。因此这一步
+**不能替代上板验证**。
+
 ## 结论
 
 - 冲突率约 5%，全部可解；唯一需要固化的是 **DMA 标志位号**；
 - 补丁序列 + 手工合并后**编译通过**；
-- 下一步价值最高的验证：用 `qcom-6.18/arch/arm64/boot/Image` 在 QEMU virt 上启动
-  （复用 L2 的 initramfs），检查 QCOM GIC 驱动路径下的 pipeline/Cobalt/timer 行为——
-  这是 1.8 项目 patch 0176 的复发点。
+- QCOM 镜像在 QEMU arm64 启动通过（L2 PASS），未发现运行时致命问题。
 

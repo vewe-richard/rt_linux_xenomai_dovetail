@@ -35,6 +35,7 @@
 | 2 | 上游 arm64 交叉编译（L1） | 独立 worktree，`ARCH=arm64 -j12 Image` | ✅ 0 错误，Image 48 MB，359 个 Cobalt 符号 |
 | 3 | 上游 arm64 QEMU 启动（L2） | 自写最小 initramfs，`-smp 2` 启动 | ✅ L2 PASS：SMP、timer、proxy tick、Cobalt 全正常 |
 | 4 | QCOM 6.18.30 冲突探针 | 212 个 Dovetail patch 逐个 `git am --3way`，解冲突并编译 | ✅ 210 commits，11 处冲突，编译 0 错误 |
+| 5 | QCOM 镜像 QEMU 启动 | 用探针产物在 QEMU virt 上启动，复用 L2 initramfs | ✅ L2 PASS：SMP 2、arch_timer 778、proxy tick 2 CPU、timer 5.01s |
 
 前 3 步验证"上游这条路本身通不通"；第 4 步验证"上游补丁能否与 QCOM BSP 拼起来"。
 
@@ -114,19 +115,58 @@
   359 个 Cobalt 符号；
 - 记录：[qcom-6.18.30-conflict-probe.md](qcom-6.18.30-conflict-probe.md)
 
+### 阶段 5：QCOM 镜像 QEMU 启动
+
+**目标**：验证"QCOM 6.18.30 + Dovetail + Xenomai"不仅编译通过，还能在运行时
+正常初始化中断管线、Cobalt、timer 和 SMP。
+
+**做法**：复用 L2 的最小 initramfs，只把内核换成 `qcom-6.18/arch/arm64/boot/Image`：
+
+```bash
+/tmp/qemu-arm-1.16/usr/bin/qemu-system-aarch64 \
+  -M virt -cpu cortex-a57 -smp 2 -m 1G \
+  -kernel qcom-6.18/arch/arm64/boot/Image \
+  -initrd /tmp/initramfs-arm64.cpio.gz \
+  -append "console=ttyAMA0" -nographic -no-reboot
+```
+
+**结果**（2026-12-06）：
+
+```
+[ OK ] uname                  6.18.30-gf23fe664cd6a-dirty
+[ OK ] xenomai version        3.3.3
+[ OK ] online cpus            0-1
+[ OK ] arch_timer IRQs        total = 778
+[ OK ] proxy tick             2 CPU(s) registered
+[ OK ] pipeline enabled       announced
+[ OK ] pipeline stage         announced
+[ OK ] Cobalt banner          present
+[ OK ] timer wakeups          5 x 1s sleep took 5.01s
+
+L2 PASS
+```
+
+- QEMU 使用 GICv2m；
+- 无 `BUG`/`WARNING`/`Oops`；
+- 1.8 的 GIC deferred replay 问题（patch 0176）**在 QEMU 上没有复发**；
+- 局限：QEMU 的 GIC 是模拟的，板子（GICv3 + 真实时序 + pinctrl/spmi 驱动）
+  仍需实测，不能仅凭此判定板级无问题。
+
 ## 已验证 / 未验证
 
 已验证：
 
 - 上游 6.18 + Xenomai 在 x86/arm64 能启动，timer/latency 正常；
-- QCOM 6.18.30 + 212 patch + Xenomai 能编译。
+- QCOM 6.18.30 + 212 patch + Xenomai 能编译；
+- **QCOM 镜像在 QEMU arm64 启动通过（L2 PASS）**，1.8 的 GIC deferred
+  replay 问题在 QEMU 上未复发。
 
 未验证：
 
-- QCOM 镜像在 QEMU 启动（测 QCOM GIC 路径，1.8 patch 0176 复发点）；
 - 集成树与 Dovetail 分支 tip 的完整性对比；
+- 用 QLI 2.0 真实 BSP 配置构建完整镜像（当前探针用的是纯 defconfig）；
 - Yocto wrynose 层移植；
-- 真实硬件（等 William 确认硬件型号）。
+- 板级启动（RB3 近似验证 / 客户生产硬件，等 William 确认型号）。
 
 ## 仓库脏状态说明
 
