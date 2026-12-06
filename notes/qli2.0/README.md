@@ -1,0 +1,122 @@
+# QLI 2.0 迁移 — 项目总览与当前状态
+
+> 最后更新：2026-12-06
+>
+> 目标：把 Xenomai/Dovetail 实时内核从 QLI 1.8（QCOM 6.6.119）迁移到
+> **QLI 2.0（QCOM 6.18.30 + Yocto wrynose）**，最终交付 Yocto 层并在客户硬件验证。
+
+## 一句话主线
+
+**先证明上游 Dovetail + Xenomai 在 6.18 上能用，再证明它能和 QCOM 6.18.30
+拼起来并编译，接下来验证拼起来的镜像能启动。** 三个源码树通过
+`prepare-kernel.sh` 连接，每个阶段都有对应的目录和笔记。
+
+## 三条源码树的关系
+
+```
+① Dovetail        ② Xenomai              ③ QCOM 内核
+   (内核补丁)         (实时核 Cobalt)          (厂商 BSP)
+   linux-dovetail    xenomai/                qcom-6.18
+        └──────────────┴───────────────────────────┘
+              prepare-kernel.sh 把 ② 链接进 ①/③
+```
+
+- **Dovetail**：给 Linux 打的中断管道补丁，负责 oob 实时能力；
+- **Xenomai/Cobalt**：跑在管道上的实时内核，负责实时调度与 API；
+- **QCOM kernel**：客户实际使用的厂商内核，负责板级驱动。
+
+## 已完成的阶段
+
+| # | 阶段 | 做了什么 | 结果 |
+|---|------|----------|------|
+| 0 | 商务铺垫 | 分析 William 邮件；自证 QLI 2.0 公开基线 | QLI 2.0 = 6.18.30 / wrynose |
+| 1 | 上游 x86 QEMU 验证 | Dovetail 6.18.65 + Xenomai 3.3.3 编译、启动、latency | ✅ 启动成功；空闲 latency 3350 ns |
+| 2 | 上游 arm64 交叉编译（L1） | 独立 worktree，`ARCH=arm64 -j12 Image` | ✅ 0 错误，Image 48 MB，359 个 Cobalt 符号 |
+| 3 | 上游 arm64 QEMU 启动（L2） | 自写最小 initramfs，`-smp 2` 启动 | ✅ L2 PASS：SMP、timer、proxy tick、Cobalt 全正常 |
+| 4 | QCOM 6.18.30 冲突探针 | 212 个 Dovetail patch 逐个 `git am --3way`，解冲突并编译 | ✅ 210 commits，11 处冲突，编译 0 错误 |
+
+前 3 步验证"上游这条路本身通不通"；第 4 步验证"上游补丁能否与 QCOM BSP 拼起来"。
+
+## 目录与仓库地图
+
+| 目录 | 仓库 / 来源 | 分支 / 版本 | 当前状态 | 用途 |
+|------|-------------|-------------|----------|------|
+| `~/work/2026/xenomai/` | 项目笔记仓库 | `master` | 有 staged 文档/邮件；`notes/` 未提交 | 文档与笔记 |
+| `qcom-6.18/` | `qualcomm-linux/kernel` | `dovetail-integration`（基线 `5086fd78`，210 commits） | 17 个未提交改动（prepare-kernel） | **冲突探针主战场** |
+| `linux-dovetail-6.18/` | Xenomai `linux-dovetail` | `v6.18.y-dovetail`（6.18.65） | 17 个未提交改动（编译产物 + 链接） | x86 验证树 |
+| `linux-dovetail-6.18-arm64/` | 上面仓库的 worktree | 同一 commit | 同上 | arm64 验证树 |
+| `xenomai/` | Xenomai 3.3.3 | `stable/v3.3.x` | 1 个改动：`__trace_puts` 修复 | 实时核 + prepare-kernel |
+| `/tmp/patches-dovetail-6.18/` | 非仓库 | — | 212 个 patch | 探针输入 |
+| `/tmp/dovetail-6.18-src/` | 临时克隆 | depth 800 | 可删 | 生成 patch |
+| `/tmp/l2-initramfs/`、`/tmp/initramfs-arm64.cpio.gz` | 非仓库 | — | 重启会丢 | L2 启动 |
+
+> `qcom-6.18`、`linux-dovetail-*`、`xenomai` 是独立的 git 仓库，
+> 不是项目笔记仓库的子目录内容。
+
+## 关键版本号
+
+| 名称 | SHA / 值 |
+|------|-----------|
+| QCOM 基线 | `5086fd78561b5f1a8824806decd2e9bf2cfe3d6f`（tag `qcom-6.18.y-20260615.1`，Linux 6.18.30） |
+| 集成结果 | `f23fe664cd6a9183be1a1bb126f943a428db835b`（`dovetail-integration`） |
+| Dovetail tip | `25788a6f4`（`refs/dovetail/v6.18.y-dovetail`） |
+| Dovetail patch 基线 | `78d82960`（Linux 6.18.2） |
+
+## 分阶段细节
+
+### 阶段 1：上游 x86 QEMU
+
+- 内核：`linux-dovetail-6.18/`（Dovetail 6.18.65）
+- Xenomai：`xenomai/`（3.3.3）
+- 启动：`qemu-system-x86_64` + 旧 Ubuntu 镜像 `image-8G.img`
+- 关键适配：Linux 6.18 的 `__trace_puts()` 去掉了长度参数，修改
+  `xenomai/kernel/cobalt/posix/syscall.c`
+- 记录：[dovetail-6.18-qemu.md](dovetail-6.18-qemu.md)、
+  [step0-x86-qemu-runbook.md](step0-x86-qemu-runbook.md)
+
+### 阶段 2–3：上游 arm64 L1/L2
+
+- 内核：`linux-dovetail-6.18-arm64/`（独立 worktree）
+- initramfs 源码：[l2/init.c](l2/init.c)
+- L2 验证：SMP 2 核、arch_timer 823 次、proxy tick 2 CPU、timer 5.01s
+- 记录：[dovetail-6.18-arm64.md](dovetail-6.18-arm64.md)
+
+### 阶段 4：QCOM 6.18.30 冲突探针
+
+- 内核：`qcom-6.18/`，分支 `dovetail-integration`
+- 212 个 patch：210 个提交；#179 obsolete 跳过；#156 由 #95 手工合并覆盖
+- 11 处冲突；唯一实质冲突是 `dma_ctrl_flags` 位号，Dovetail 的
+  `DMA_OOB_*` 顺延到 bit 12/13
+- 编译：`6.18.30-gf23fe664cd6a-dirty`，0 错误，Image 49 MB
+- 记录：[qcom-6.18.30-conflict-probe.md](qcom-6.18.30-conflict-probe.md)
+
+## 已验证 / 未验证
+
+已验证：
+
+- 上游 6.18 + Xenomai 在 x86/arm64 能启动，timer/latency 正常；
+- QCOM 6.18.30 + 212 patch + Xenomai 能编译。
+
+未验证：
+
+- QCOM 镜像在 QEMU 启动（测 QCOM GIC 路径，1.8 patch 0176 复发点）；
+- 集成树与 Dovetail 分支 tip 的完整性对比；
+- Yocto wrynose 层移植；
+- 真实硬件（等 William 确认硬件型号）。
+
+## 仓库脏状态说明
+
+| 仓库 | 未提交内容 | 处理 |
+|------|-----------|------|
+| `qcom-6.18` | prepare-kernel 改的 Makefile/Kconfig + 符号链接 | 不属于补丁序列，可忽略 |
+| `linux-dovetail-*` | 同上 + 编译产物 | 可忽略 |
+| `xenomai` | `__trace_puts` 修复（1 个文件） | **重要，勿 `git clean`** |
+| 项目笔记仓库 | `notes/qli2.0/*`、邮件/文档 | 按需提交 |
+
+## 相关文档
+
+- [step0-x86-qemu-runbook.md](step0-x86-qemu-runbook.md) — x86 QEMU 可复现命令流水
+- [dovetail-6.18-qemu.md](dovetail-6.18-qemu.md) — x86 验证结果
+- [dovetail-6.18-arm64.md](dovetail-6.18-arm64.md) — arm64 L1/L2 结果
+- [qcom-6.18.30-conflict-probe.md](qcom-6.18.30-conflict-probe.md) — 冲突探针记录
+- `notes/step0/NOTES-step0-validate.md` — 1.8 项目的等价记录
