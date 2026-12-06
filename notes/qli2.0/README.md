@@ -37,6 +37,7 @@
 | 4 | QCOM 6.18.30 冲突探针 | 212 个 Dovetail patch 逐个 `git am --3way`，解冲突并编译 | ✅ 210 补丁提交 + 1 清理提交，11 处冲突，编译 0 错误 |
 | 5 | QCOM 镜像 QEMU 启动 | 用探针产物在 QEMU virt 上启动，复用 L2 initramfs | ✅ L2 PASS：SMP 2、arch_timer 778、proxy tick 2 CPU、timer 5.01s |
 | 6 | 真实 BSP 配置重编 + QEMU | 按 QLI 2.0 recipe 顺序合并 BSP 配置片段，重编 Image+modules 并启动 | ✅ 0 错误、1132 模块、L2 PASS（arch_timer 2460） |
+| 7 | Yocto wrynose 层移植 | 基于 `linux-qcom_6.18.bb` 新建 dovetail recipe、211 patch、cfg、kas yml | ✅ 干跑 0 失败；sha256/补丁校验通过；**尚未跑 bitbake** |
 
 前 3 步验证"上游这条路本身通不通"；第 4 步验证"上游补丁能否与 QCOM BSP 拼起来"。
 
@@ -164,12 +165,13 @@ L2 PASS
 - **完整性对比通过**：集成树覆盖 Dovetail 权威 delta，**文件集完全一致**
   （457 文件），行级唯一差异是故意的 DMA 位号调整；Dovetail 特征删除行残留为 0；
 - **真实 BSP 配置重编通过**：按 recipe 顺序合并 defconfig/prune/qcom/bsp-additions
-  + dovetail/xenomai，0 错误，1132 个模块，QEMU 启动 L2 PASS。
+  + dovetail/xenomai，0 错误，1132 个模块，QEMU 启动 L2 PASS；
+- **Yocto wrynose 层已移植**：211 patch 干跑全部可应用，Xenomai 归档
+  sha256 与适配补丁校验通过（`meta-qcom-xenomai` 分支 `wrynose`，提交 `925ffab`）。
 
 未验证：
 
-- 用 QLI 2.0 真实 BSP 配置构建完整镜像（当前探针用的是纯 defconfig）；
-- Yocto wrynose 层移植；
+- **实际 bitbake 构建**（需要 wrynose 工作区与约 120 GB 磁盘，当前机器不足）；
 - 板级启动（RB3 近似验证 / 客户生产硬件，等 William 确认型号）。
 
 ## 仓库脏状态说明
@@ -188,4 +190,5 @@ L2 PASS
 - [dovetail-6.18-arm64.md](dovetail-6.18-arm64.md) — arm64 L1/L2 结果
 - [qcom-6.18.30-conflict-probe.md](qcom-6.18.30-conflict-probe.md) — 冲突探针记录
 - [bsp-config-rebuild.md](bsp-config-rebuild.md) — 真实 BSP 配置来源、合并顺序与 QEMU 验证
+- [yocto-wrynose-layer.md](yocto-wrynose-layer.md) — Yocto wrynose 层移植说明与校验
 - `notes/step0/NOTES-step0-validate.md` — 1.8 项目的等价记录
