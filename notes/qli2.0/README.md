@@ -2,6 +2,11 @@
 
 > 最后更新：2026-12-06
 >
+> **通读版（建议先看）**：[walkthrough.md](walkthrough.md) — 按"为什么 → 怎么做 →
+> 得到什么 → 学到什么"讲完整条线，适合温习全局。
+
+
+>
 > 目标：在 QLI 2.0（QCOM 6.18.30 + Yocto wrynose）上**重建 1.8 的 Xenomai/Dovetail
 > 实时方案**——以 QCOM 6.18.30 为基线，合入上游 Dovetail `v6.18.y` 补丁系列，
 > 集成 Xenomai 3.3 Cobalt，交付 Yocto 层，并在客户硬件验证。
