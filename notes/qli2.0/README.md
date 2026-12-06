@@ -159,11 +159,12 @@ L2 PASS
 - 上游 6.18 + Xenomai 在 x86/arm64 能启动，timer/latency 正常；
 - QCOM 6.18.30 + 212 patch + Xenomai 能编译；
 - **QCOM 镜像在 QEMU arm64 启动通过（L2 PASS）**，1.8 的 GIC deferred
-  replay 问题在 QEMU 上未复发。
+  replay 问题在 QEMU 上未复发；
+- **完整性对比通过**：集成树覆盖 Dovetail 权威 delta（457 文件，唯一差异是
+  故意的 DMA 位号调整），Dovetail 特征删除行残留为 0。
 
 未验证：
 
-- 集成树与 Dovetail 分支 tip 的完整性对比；
 - 用 QLI 2.0 真实 BSP 配置构建完整镜像（当前探针用的是纯 defconfig）；
 - Yocto wrynose 层移植；
 - 板级启动（RB3 近似验证 / 客户生产硬件，等 William 确认型号）。
