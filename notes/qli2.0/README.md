@@ -36,6 +36,7 @@
 | 3 | 上游 arm64 QEMU 启动（L2） | 自写最小 initramfs，`-smp 2` 启动 | ✅ L2 PASS：SMP、timer、proxy tick、Cobalt 全正常 |
 | 4 | QCOM 6.18.30 冲突探针 | 212 个 Dovetail patch 逐个 `git am --3way`，解冲突并编译 | ✅ 210 补丁提交 + 1 清理提交，11 处冲突，编译 0 错误 |
 | 5 | QCOM 镜像 QEMU 启动 | 用探针产物在 QEMU virt 上启动，复用 L2 initramfs | ✅ L2 PASS：SMP 2、arch_timer 778、proxy tick 2 CPU、timer 5.01s |
+| 6 | 真实 BSP 配置重编 + QEMU | 按 QLI 2.0 recipe 顺序合并 BSP 配置片段，重编 Image+modules 并启动 | ✅ 0 错误、1132 模块、L2 PASS（arch_timer 2460） |
 
 前 3 步验证"上游这条路本身通不通"；第 4 步验证"上游补丁能否与 QCOM BSP 拼起来"。
 
@@ -161,7 +162,9 @@ L2 PASS
 - **QCOM 镜像在 QEMU arm64 启动通过（L2 PASS）**，1.8 的 GIC deferred
   replay 问题在 QEMU 上未复发；
 - **完整性对比通过**：集成树覆盖 Dovetail 权威 delta，**文件集完全一致**
-  （457 文件），行级唯一差异是故意的 DMA 位号调整；Dovetail 特征删除行残留为 0。
+  （457 文件），行级唯一差异是故意的 DMA 位号调整；Dovetail 特征删除行残留为 0；
+- **真实 BSP 配置重编通过**：按 recipe 顺序合并 defconfig/prune/qcom/bsp-additions
+  + dovetail/xenomai，0 错误，1132 个模块，QEMU 启动 L2 PASS。
 
 未验证：
 
@@ -184,4 +187,5 @@ L2 PASS
 - [dovetail-6.18-qemu.md](dovetail-6.18-qemu.md) — x86 验证结果
 - [dovetail-6.18-arm64.md](dovetail-6.18-arm64.md) — arm64 L1/L2 结果
 - [qcom-6.18.30-conflict-probe.md](qcom-6.18.30-conflict-probe.md) — 冲突探针记录
+- [bsp-config-rebuild.md](bsp-config-rebuild.md) — 真实 BSP 配置来源、合并顺序与 QEMU 验证
 - `notes/step0/NOTES-step0-validate.md` — 1.8 项目的等价记录
