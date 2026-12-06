@@ -169,7 +169,8 @@ pinctrl-msm、spmi-pmic-arb、rpmh 等板级驱动只有在硬件上才会运行
   DMA 位号外没有遗漏；
 - 交付时补丁应从我们的集成分支生成（对 QCOM 6.18.30 自洽），
   并在文档中注明"权威 delta"用于核对；
-- 控制树在 `/tmp/dovetail-control`（6.18.2 + 155 个 patch，停在 #156），可删。
+- 控制树（`/tmp/dovetail-control`，6.18.2 + 155 个 patch，停在 #156）已删除；
+  Dovetail 的对象仍保留在 `qcom-6.18/.git` 的 `refs/dovetail/v6.18.y-dovetail` 中。
 
 ## 结论
 
