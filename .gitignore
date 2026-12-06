@@ -17,3 +17,5 @@ qcom-build/
 documents/build.pdf
 documents/yocto.pdf
 temp/
+qcom-6.18/
+linux-dovetail-6.18-arm64/

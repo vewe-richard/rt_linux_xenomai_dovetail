@@ -102,9 +102,32 @@ patches-deliverable/0515~0521 + combined patch
 meta-qcom-xenomai/patches/   ← 最终 176 个
 
 ### 当时是怎么环环相扣验证的?
+1. Qemu
+2. dovetail-integration的qemu arm 验证 -- Reviewed
+
+### 环境是怎样的?
+Reviewed
+  Laptop (代码/构建)  ──SSH 5522──▶  rb3dev (直连 USB)                                      
+                                        ├─ USB Hub ─┬─ RB3 Gen2 USB gadget (05c6:9135 → ADB)
+                                        │           └─ Prolific PL2303GD 串口 (/dev/ttyACM0)
+                                        └─ WiFi 局域网 10.0.198.x ─ 3 块继电器板            
+
+
+回忆一下boardctrl的细节，尤其烧录模式和烧录部分
+像rockchip，
+- 烧录模式下，可以烧录任意分区
+所以我要搞清楚当时是怎么更新内核的。。。。。
+只要adb模式，其实怎么控制都行。那当时怎么有损坏的情形?
 
 
 ### 为QLI 2.0准备
+
+### 如果还没到，下载代码复现当时的情况
+
+
+
+
+
 
 
 
