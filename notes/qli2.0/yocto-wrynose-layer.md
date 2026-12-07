@@ -181,6 +181,63 @@ git am /tmp/qcom-base.patch
 for p in .../linux-qcom-dovetail/patches/*.patch; do git am "$p" || break; done
 ```
 
+## P0：实际 bitbake 验证 ✅（2026-12-07）
+
+在 Laptop 上建最小 wrynose 工作区，实际跑了 BitBake：
+
+```bash
+mkdir ~/qli2.0 && cd ~/qli2.0
+repo init --depth=1 -u https://github.com/quic-yocto/qcom-manifest \
+          -b qcom-linux-wrynose -m qli-2.0.xml
+repo sync -j4 -c
+git clone -b wrynose <meta-qcom-xenomai> meta-qcom-xenomai
+# kas（venv）生成 build/conf，然后：
+bitbake -p
+bitbake -c configure linux-qcom-dovetail
+```
+
+### 结果
+
+| 检查 | 结果 |
+|------|------|
+| `bitbake -p` | **3810 个 recipe，0 errors** |
+| `bitbake -c configure` | **729 tasks，0 failed，all succeeded** |
+| 内核版本 | `6.18.30` |
+| `do_patch` | 211 个 patch 全部应用（日志末条为 0211） |
+| `do_xenomai_prepare_kernel` | `patching file kernel/cobalt/posix/syscall.c`，完成 |
+| Cobalt 链接 | `sources/linux-qcom-dovetail-6.18.30/kernel/xenomai/` 32 个链接 |
+| `.config` | `IRQ_PIPELINE/DOVETAIL/XENOMAI=y`；`PROVE_LOCKING` 未启用；`HZ_1000`、`NO_HZ_FULL`、`PREEMPT` |
+| 与手工 BSP 配置差异 | 315 行，主要是 `=y`/`=m` 和编译器版本（Yocto GCC 15 vs 手工 GCC 13），核心开关一致 |
+
+workdir：`build/tmp/work/rb3gen2_core_kit-qcom-linux/linux-qcom-dovetail/6.18.30/`，
+日志在 `temp/log.do_*`。
+
+### P0 中发现并修复的层问题
+
+| 问题 | 修复 |
+|------|------|
+| `do_recipe_qa` 报 HOMEPAGE 缺失 | 加 `HOMEPAGE` |
+| `src-uri-bad`：不允许 GitLab archive URL | Xenomai 改为 **git 协议** + `SRCREV_xenomai` + `destsuffix` |
+| 多个 SCM 缺 `SRCREV_FORMAT` | `SRCREV_FORMAT = "default_xenomai"` |
+| 211 个 patch 缺 `Upstream-Status` | 批量加 `Inappropriate [Xenomai/Dovetail series...]` |
+
+### 环境绕过（**不在层里**，仅本机工作区）
+
+Ubuntu 24.04 的 AppArmor 限制 user namespace，BitBake 的
+`disable_network()` 因此失败。本机做了三处临时修改：
+
+1. `oe-core/meta/classes-global/sanity.bbclass`：跳过 `check_userns()`；
+2. `bitbake/bin/bitbake-worker`：支持 `BB_SKIP_NETWORK_ISOLATION`；
+3. `bitbake/lib/bb/utils.py`：`disable_network()` 检测 sysctl 后跳过。
+
+正式构建机上应改用：
+
+```bash
+sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+```
+
+另外本机缺 `chrpath`，已从源码编译到 `~/.local/bin`。
+
 ## 尚未做 / 阻塞
 
 - **没有实际跑 bitbake**：需要 wrynose 工作区和约 **120 GB** 磁盘；

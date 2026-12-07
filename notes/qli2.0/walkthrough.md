@@ -205,8 +205,13 @@ defconfig + prune.config + qcom.config + bsp-additions.cfg
 **校验**：211 个 patch 干跑全部应用（212 commits，0 失败）；Xenomai 归档
 sha256 一致；6.18 适配补丁 dry-run 通过。
 
-**阻塞**：没有跑实际 bitbake —— 需要 wrynose 工作区和约 120 GB 磁盘，
-当前机器只有 ~38 GB。
+**P0 实际验证（2026-12-07）**：在 Laptop 上建了最小 wrynose 工作区，
+`bitbake -p`（3810 recipe，0 错误）和 `bitbake -c configure linux-qcom-dovetail`
+（729 tasks，0 失败）都通过；211 个 patch 全部应用，`.config` 三个开关正确、
+LOCKDEP 关闭。
+
+**剩余阻塞**：完整镜像构建仍需约 80–120 GB 磁盘，当前机器剩 ~29 GB；板级验证
+等硬件。
 
 详细：[yocto-wrynose-layer.md](yocto-wrynose-layer.md)
 
@@ -252,7 +257,8 @@ L2 的 init 曾把 "not found" 误判为 OK（无符号比较 bug）。如果没
 | QCOM 镜像 QEMU 启动 | ✅ |
 | 真实 BSP 配置重编 + QEMU | ✅ |
 | Yocto wrynose 层代码 + 干跑校验 | ✅ |
-| **实际 bitbake 构建** | ⏳ 磁盘/工作区不足 |
+| **bitbake -p + -c configure** | ✅ 729 tasks，0 失败 |
+| **完整镜像构建** | ⏳ 磁盘不足（~29 GB vs ~80–120 GB） |
 | **板级验证** | ⏳ 等客户生产硬件 |
 
 ## 12. 关键路径与版本索引
