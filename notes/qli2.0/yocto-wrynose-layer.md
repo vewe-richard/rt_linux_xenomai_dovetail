@@ -3,7 +3,7 @@
 > 日期：2026-12-06
 >
 > 仓库：`meta-qcom-xenomai`（本地克隆），分支 **`qli2.0`**，
-> tag `v0.1-qli2.0`（提交 `6035830`）。
+> tag `v0.1-qli2.0`（提交 `1e1b8f8`）。
 > `master`（v0.3，1.8 交付）保持不变。
 
 ## 目标
@@ -212,6 +212,27 @@ bitbake -c configure linux-qcom-dovetail
 
 workdir：`build/tmp/work/rb3gen2_core_kit-qcom-linux/linux-qcom-dovetail/6.18.30/`，
 日志在 `temp/log.do_*`。
+
+### Yocto 完整内核构建 + QEMU
+
+```bash
+bitbake linux-qcom-dovetail
+```
+
+| 检查 | 结果 |
+|------|------|
+| 任务 | **1376 tasks，0 failed** |
+| Image | 29 MB（`Image.gz` 11 MB） |
+| 模块 | 434 MB tar 包，**1272 个 `.ko`** |
+| deploy | `build/tmp/deploy/images/rb3gen2-core-kit/` |
+| QEMU 启动 | **L2 PASS**：`uname` 6.18.30-01953-g5086fd78561b-dirty，arch_timer 2329，timer 5.01s，无 warning |
+
+出现的 QA 问题与修复：
+
+| 问题 | 修复 |
+|------|------|
+| `kernel-dbg`/`kernel-image-image`/`kernel-vmlinux` 的 `buildpaths` | 加 `INSANE_SKIP`；原因是 Cobalt `kernel/xenomai/pipeline/*.c` 用 `__FILE__` 把绝对路径编进了诊断字符串 |
+| `uname -r` 带 `-dirty` | `prepare-kernel.sh` 修改内核树（symlink/Kbuild），属预期 |
 
 ### P0 中发现并修复的层问题
 

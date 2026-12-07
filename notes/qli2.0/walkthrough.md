@@ -257,7 +257,8 @@ L2 的 init 曾把 "not found" 误判为 OK（无符号比较 bug）。如果没
 | QCOM 镜像 QEMU 启动 | ✅ |
 | 真实 BSP 配置重编 + QEMU | ✅ |
 | Yocto wrynose 层代码 + 干跑校验 | ✅ |
-| **bitbake -p + -c configure** | ✅ 729 tasks，0 失败 |
+| **bitbake -p / configure / 内核构建** | ✅ 1376 tasks，0 失败 |
+| **Yocto 镜像 QEMU 启动** | ✅ L2 PASS（arch_timer 2329） |
 | **完整镜像构建** | ⏳ 磁盘不足（~29 GB vs ~80–120 GB） |
 | **板级验证** | ⏳ 等客户生产硬件 |
 
@@ -270,7 +271,7 @@ L2 的 init 曾把 "not found" 误判为 OK（无符号比较 bug）。如果没
 | 集成结果 | `7a68c4e08575...`（211 commits） |
 | Dovetail 权威 tip | `25788a6f4`（`refs/dovetail/v6.18.y-dovetail`） |
 | 权威 delta 基点 | `4700e3ad`（Linux 6.18.65） |
-| Yocto 层 | `meta-qcom-xenomai`，分支 `qli2.0`，tag `v0.1-qli2.0`（提交 `6035830`） |
+| Yocto 层 | `meta-qcom-xenomai`，分支 `qli2.0`，tag `v0.1-qli2.0`（提交 `1e1b8f8`） |
 | QLI 2.0 层 revision | meta-qcom `ef0004df...`，meta-qcom-distro `775dc8c...` |
 
 ## 13. 术语表
