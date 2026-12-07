@@ -8,7 +8,7 @@ The technical path is now de-risked end to end:
 
 - I completed the Dovetail + Xenomai patch integration on the QLI 2.0 kernel, including the conflicts against the Qualcomm BSP.
 - I built it with the QLI 2.0 BSP configuration and validated it in QEMU.
-- The Yocto (wrynose) layer is in place — I'm attaching the current **v0.1 preview**. BitBake parses it and completes the kernel configuration with the full patch series and Xenomai enabled. Board validation is the remaining step. (It is pinned to the QLI 2.0 / 6.18.30 baseline; if your BSP uses a different SRCREV, I'll rebase.)
+- The Yocto layer for QLI 2.0 is in place — I'm attaching the current **v0.1 preview**. BitBake parses it and completes the kernel configuration with the full patch series and Xenomai enabled. Board validation is the remaining step. (It is pinned to the QLI 2.0 / 6.18.30 baseline; if your BSP uses a different SRCREV, I'll rebase.)
 
 Whenever the scope and work packages are ready, I can start against them immediately.
 

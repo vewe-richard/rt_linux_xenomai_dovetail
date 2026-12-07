@@ -2,7 +2,8 @@
 
 > 日期：2026-12-06
 >
-> 仓库：`meta-qcom-xenomai`（本地克隆），分支 **`wrynose`**，提交 `925ffab`。
+> 仓库：`meta-qcom-xenomai`（本地克隆），分支 **`qli2.0`**，
+> tag `v0.1-qli2.0`（提交 `6035830`）。
 > `master`（v0.3，1.8 交付）保持不变。
 
 ## 目标
@@ -52,7 +53,7 @@
 
 ```bash
 cd meta-qcom-xenomai
-git checkout -b wrynose
+git checkout -b qli2.0
 mkdir -p recipes-kernel/linux/linux-qcom-dovetail/patches
 git -C ../qcom-6.18 format-patch \
   -o $PWD/recipes-kernel/linux/linux-qcom-dovetail/patches \
@@ -150,7 +151,7 @@ BitBake 解析失败。1.8 资产保留在 `master`。
 
 | # | 问题 | 处理 |
 |---|------|------|
-| 1 | 旧 6.6 recipe 在 2.0 里 `require` 不存在的文件 | 在 wrynose 分支删除 |
+| 1 | 旧 6.6 recipe 在 2.0 里 `require` 不存在的文件 | 在 qli2.0 分支删除 |
 | 2 | 1.8 用 `KERNEL_CONFIG_FRAGMENTS` | 2.0 改用 `find_cfgs()`，`file://*.cfg` 自动合并 |
 | 3 | `__trace_puts` 补丁会被内核 `do_patch` 误应用 | 文件名改为 `.patch.txt`，在 prepare task 里手动 `patch` |
 | 4 | QCOM 额外 DTB 只对 `pn-linux-qcom` 追加 | 为 `pn-linux-qcom-dovetail` 复制 `LINUX_QCOM_KERNEL_DEVICETREE` |
@@ -190,7 +191,7 @@ mkdir ~/qli2.0 && cd ~/qli2.0
 repo init --depth=1 -u https://github.com/quic-yocto/qcom-manifest \
           -b qcom-linux-wrynose -m qli-2.0.xml
 repo sync -j4 -c
-git clone -b wrynose <meta-qcom-xenomai> meta-qcom-xenomai
+git clone -b qli2.0 <meta-qcom-xenomai> meta-qcom-xenomai
 # kas（venv）生成 build/conf，然后：
 bitbake -p
 bitbake -c configure linux-qcom-dovetail

@@ -194,7 +194,7 @@ defconfig + prune.config + qcom.config + bsp-additions.cfg
 
 1. 读 2.0 的 `linux-qcom_6.18.bb`、`cml1.bbclass`、`qcom-base.inc`、
    `qcom-common.inc`、machine conf、kas 配置；
-2. 在 `meta-qcom-xenomai` 建 `wrynose` 分支；
+2. 在 `meta-qcom-xenomai` 建 `qli2.0` 分支；
 3. `format-patch` 生成 211 个 patch → `dovetail-patches.inc`；
 4. 写 `linux-qcom-dovetail_6.18.bb`（require 基础 recipe + patch + cfg +
    Xenomai 源码 + `prepare-kernel` task）；
@@ -270,7 +270,7 @@ L2 的 init 曾把 "not found" 误判为 OK（无符号比较 bug）。如果没
 | 集成结果 | `7a68c4e08575...`（211 commits） |
 | Dovetail 权威 tip | `25788a6f4`（`refs/dovetail/v6.18.y-dovetail`） |
 | 权威 delta 基点 | `4700e3ad`（Linux 6.18.65） |
-| Yocto 层 | `meta-qcom-xenomai`，分支 `wrynose`，提交 `925ffab` |
+| Yocto 层 | `meta-qcom-xenomai`，分支 `qli2.0`，tag `v0.1-qli2.0`（提交 `6035830`） |
 | QLI 2.0 层 revision | meta-qcom `ef0004df...`，meta-qcom-distro `775dc8c...` |
 
 ## 13. 术语表
