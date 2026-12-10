@@ -1,6 +1,6 @@
 # QLI 2.0 迁移 — 项目总览与当前状态
 
-> 最后更新：2026-12-06
+> 最后更新：2026-12-10
 >
 > **通读版（建议先看）**：[walkthrough.md](walkthrough.md) — 按"为什么 → 怎么做 →
 > 得到什么 → 学到什么"讲完整条线，适合温习全局。
@@ -14,7 +14,7 @@
 ## 一句话主线
 
 **先证明上游 Dovetail + Xenomai 在 6.18 上能用，再证明它能和 QCOM 6.18.30
-拼起来并编译，接下来验证拼起来的镜像能启动。** 三个源码树通过
+拼起来并编译，最后验证拼出来的 Yocto 镜像能启动。** 三个源码树通过
 `prepare-kernel.sh` 连接，每个阶段都有对应的目录和笔记。
 
 ## 三条源码树的关系
@@ -42,7 +42,9 @@
 | 4 | QCOM 6.18.30 冲突探针 | 212 个 Dovetail patch 逐个 `git am --3way`，解冲突并编译 | ✅ 210 补丁提交 + 1 清理提交，11 处冲突，编译 0 错误 |
 | 5 | QCOM 镜像 QEMU 启动 | 用探针产物在 QEMU virt 上启动，复用 L2 initramfs | ✅ L2 PASS：SMP 2、arch_timer 778、proxy tick 2 CPU、timer 5.01s |
 | 6 | 真实 BSP 配置重编 + QEMU | 按 QLI 2.0 recipe 顺序合并 BSP 配置片段，重编 Image+modules 并启动 | ✅ 0 错误、1132 模块、L2 PASS（arch_timer 2460） |
-| 7 | Yocto wrynose 层移植 | 基于 `linux-qcom_6.18.bb` 新建 dovetail recipe、211 patch、cfg、kas yml | ✅ 干跑 0 失败；sha256/补丁校验通过；**尚未跑 bitbake** |
+| 7 | Yocto wrynose 层移植 | 基于 `linux-qcom_6.18.bb` 新建 dovetail recipe、211 patch、cfg、kas yml | ✅ 干跑 0 失败；sha256/补丁校验通过 |
+| 8 | Yocto 镜像构建（qli2.0） | 实际 `bitbake qcom-minimal-image`，修 qps615 QA、Xenomai GCC 14 与 buildpaths | ✅ **9556/9556 成功**；rootfs 944 MB；内核 6.18.30 DOVETAIL |
+| 9 | 镜像 QEMU 启动验证 | 用 virtio 启动 qcomflash rootfs，验证 Cobalt / latency | ✅ 启动成功；Cobalt 3.3.3；latency 0 overrun；见 [image-qemu-validation.md](image-qemu-validation.md) |
 
 前 3 步验证"上游这条路本身通不通"；第 4 步验证"上游补丁能否与 QCOM BSP 拼起来"。
 
@@ -172,12 +174,19 @@ L2 PASS
 - **真实 BSP 配置重编通过**：按 recipe 顺序合并 defconfig/prune/qcom/bsp-additions
   + dovetail/xenomai，0 错误，1132 个模块，QEMU 启动 L2 PASS；
 - **Yocto wrynose 层已移植**：211 patch 干跑全部可应用，Xenomai 归档
-  sha256 与适配补丁校验通过（`meta-qcom-xenomai` 分支 `wrynose`，提交 `925ffab`）。
+  sha256 与适配补丁校验通过；
+- **实际 bitbake 构建通过**：`meta-qcom-xenomai` 分支 `qli2.0`（tag
+  `v0.2-qli2.0`）构建 `qcom-minimal-image`，**9556/9556 任务成功**，
+  rootfs 944 MB，内核 6.18.30 DOVETAIL；
+- **Yocto 镜像 QEMU 启动通过**：`init=/bin/sh` 下 `/proc/xenomai/version`
+  = 3.3.3，`/dev/rtdm` 节点存在，`latency` 0 overrun；详见
+  [image-qemu-validation.md](image-qemu-validation.md)。
 
 未验证：
 
-- **实际 bitbake 构建**（需要 wrynose 工作区与约 120 GB 磁盘，当前机器不足）；
-- 板级启动（RB3 近似验证 / 客户生产硬件，等 William 确认型号）。
+- 板级启动（RB3 近似验证 / 客户生产硬件，等 William 确认型号）；
+- QEMU 的 systemd 完整登录（QEMU `virt` 缺 `/dev/ttyMSM0`，预期受阻，
+  不影响内核/Cobalt 结论）。
 
 ## 仓库脏状态说明
 
@@ -196,4 +205,5 @@ L2 PASS
 - [qcom-6.18.30-conflict-probe.md](qcom-6.18.30-conflict-probe.md) — 冲突探针记录
 - [bsp-config-rebuild.md](bsp-config-rebuild.md) — 真实 BSP 配置来源、合并顺序与 QEMU 验证
 - [yocto-wrynose-layer.md](yocto-wrynose-layer.md) — Yocto wrynose 层移植说明与校验
+- [image-qemu-validation.md](image-qemu-validation.md) — qli2.0 镜像的 QEMU 启动与 Xenomai 验证
 - `notes/step0/NOTES-step0-validate.md` — 1.8 项目的等价记录
