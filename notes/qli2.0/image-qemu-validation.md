@@ -113,6 +113,39 @@ RTS| 195.888 | 419.511 | 847.360 | overrun 0 | msw 0 | 00:00:05/00:00:05
 > RB3 Gen2 上实测约 20 µs。这里证明的是：Cobalt 能启动、RT 任务能进入
 > primary 域、`latency` 能正常采样且无 overrun。
 
+### 其他 Xenomai 测试
+
+`init=/bin/sh` 下先挂载 `/dev/shm`、`/run`（systemd 平时会做）：
+
+```text
+mkdir -p /dev/shm /run
+mount -t tmpfs tmpfs /dev/shm
+mount -t tmpfs tmpfs /run
+```
+
+结果：
+
+| 测试 | 命令 | 结果 |
+|------|------|------|
+| arith | `smokey --vm --run=arith` | ✅ `arith OK` |
+| context switch | `switchtest -T 3 rtup0 rtus0 rtuo0` | ✅ 有 ctx switch 统计 |
+| cpu affinity | `smokey --vm --run=cpu_affinity` | ⏭️ `skipped (no kernel support)` |
+| RTDM | `smokey --vm --run=rtdm` | ⏭️ `skipped (no kernel support)` |
+| clocktest | `clocktest` | ⚠️ `get_realtime_cpu_set: Function not implemented` |
+| memory coreheap | `smokey --vm --run=memory_coreheap` | ⏭️ 运行时间过长，未纳入 |
+
+`switchtest` 的部分输出：
+
+```text
+RTT|  00:00:05
+RTH|---------cpu|ctx switches|-------total
+RTD|           0|         304|         2426
+```
+
+`cpu_affinity` / `rtdm` 的 skip 和 `clocktest` 的 `Function not implemented`
+是当前 QEMU/内核配置限制，不影响 Cobalt 核心、latency 和 context switch
+验证结论。
+
 ## 5. systemd 正常启动
 
 不传 `init=/bin/sh` 时可以启动到：
@@ -129,7 +162,10 @@ A start job is running for /dev/ttyMSM0 (1min 3s / 1min 30s)
 ```
 
 这是 QEMU 缺少 RB3 板级设备导致的**预期现象**，不是镜像启动失败。
-内核、rootfs 挂载、systemd 主体和 Xenomai 用户态均已验证。
+尝试加 `systemd.mask=serial-getty@ttyMSM0.service` 后，仍会等待
+`/dev/ttyAMA0` 和 udev 设备，110 秒内未到登录提示；QEMU `virt` 没有
+RB3 的 udev/设备模型，继续追这个意义不大。内核、rootfs 挂载、systemd
+主体和 Xenomai 用户态均已验证。
 
 ## 6. 结论
 
@@ -155,7 +191,36 @@ Cobalt 在镜像内正常工作。**
 - QEMU 的 GIC/timer 是模拟的，latency 数值无硬件参考意义；
 - 客户生产硬件的 SoC/板型仍未确认，板级验证需等硬件。
 
-## 7. 相关记录
+## 7. 自动化验证脚本
+
+`meta-qcom-xenomai/ci/qemu-validate.sh` 固化了上述检查：
+
+```bash
+cd meta-qcom-xenomai
+./ci/qemu-validate.sh [IMAGE_DIR]
+```
+
+脚本会：
+
+- 用 `-M virt,gic-version=3 -cpu max -smp 4 -m 2048` 启动 `Image` + `rootfs.img`；
+- 以 `init=/bin/sh` 进入，挂载 `/proc`、`/dev/shm`、`/run`；
+- 检查 `3.3.3`、`IRQ pipeline`、`Cobalt v3.3.3`、`latency`、`switchtest`、`smokey arith`；
+- 发现 `Kernel panic` / `BUG` / 失败时返回非零。
+
+本次运行结果：
+
+```text
+PASS: Xenomai version 3.3.3
+PASS: Xenomai IRQ stage
+PASS: Cobalt banner
+PASS: latency result
+PASS: switchtest ran
+PASS: smokey arith
+
+Validation PASSED
+```
+
+## 8. 相关记录
 
 - [README.md](README.md) — QLI 2.0 总览
 - [qcom-6.18.30-conflict-probe.md](qcom-6.18.30-conflict-probe.md) — QCOM 内核集成
