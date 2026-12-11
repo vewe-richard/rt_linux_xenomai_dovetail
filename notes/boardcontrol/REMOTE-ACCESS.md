@@ -1,6 +1,10 @@
 # RB3 Gen2 Remote Access Guide
 
 > **快捷方式**: 大部分操作可用 `./boardctl.sh <cmd>` 完成，参见 `./boardctl.sh help`。
+>
+> ⚠️ **2026-12-11**: `rb3dev`（45.80.139.198:5522）当前不可达，继电器也不可用。
+> 板子直连笔记本的本地流程见 [local-board-runbook.md](local-board-runbook.md)
+> 和 `./boardctl-local.sh`。
 
 ## Host
 

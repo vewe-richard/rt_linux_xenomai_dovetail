@@ -1,0 +1,23 @@
+# Qualcomm RB3 / QDL udev rules for local (non-server) board bring-up.
+#
+# Install:
+#   sudo install -m 0644 99-qcom-rb3.rules /etc/udev/rules.d/
+#   sudo udevadm control --reload-rules
+#   sudo udevadm trigger
+#
+# TAG+="uaccess" grants the locally logged-in user access via systemd-logind,
+# so qdl/adb do not need sudo. ID_MM_DEVICE_IGNORE stops ModemManager from
+# probing the QDL/crashdump interfaces.
+
+# Qualcomm EDL / QDL / crashdump (PBL exposes 05c6:9008, firehose 05c6:900e)
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="05c6", \
+    TAG+="uaccess", ENV{ID_MM_DEVICE_IGNORE}="1"
+
+# RB3 Gen2 normal mode: DIAG + QMI + ADB composite (05c6:9135)
+SUBSYSTEM=="usb", ATTR{idVendor}=="05c6", ATTR{idProduct}=="9135", \
+    TAG+="uaccess", MODE="0660", ENV{ID_MM_DEVICE_IGNORE}="1"
+
+# Prolific PL2303 USB-UART adapter (board console). Members of dialout
+# already have access; this also covers users without that group.
+SUBSYSTEM=="tty", ATTRS{idVendor}=="067b", ATTRS{idProduct}=="23a3", \
+    TAG+="uaccess", GROUP="dialout", MODE="0660"

@@ -74,6 +74,10 @@ export HTTPS_PROXY="http://127.0.0.1:12334"
 
 ## Board Access & Control (RB3 server only)
 
+> ⚠️ **2026-12-11**: RB3 server（`45.80.139.198:5522`）当前不可达，继电器也不可用。
+> 硬件到货后改用笔记本 USB 直连：`./boardctl-local.sh`，详见
+> [notes/boardcontrol/local-board-runbook.md](notes/boardcontrol/local-board-runbook.md)。
+
 所有板子操作命令都在 **RB3 server** 上执行。Laptop 上需要先 SSH 到 rb3dev。
 
 详细文档：`notes/boardcontrol/REMOTE-ACCESS.md`
