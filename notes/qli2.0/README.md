@@ -1,6 +1,6 @@
 # QLI 2.0 迁移 — 项目总览与当前状态
 
-> 最后更新：2026-12-10
+> 最后更新：2026-12-11
 >
 > **通读版（建议先看）**：[walkthrough.md](walkthrough.md) — 按"为什么 → 怎么做 →
 > 得到什么 → 学到什么"讲完整条线，适合温习全局。
@@ -45,6 +45,7 @@
 | 7 | Yocto wrynose 层移植 | 基于 `linux-qcom_6.18.bb` 新建 dovetail recipe、211 patch、cfg、kas yml | ✅ 干跑 0 失败；sha256/补丁校验通过 |
 | 8 | Yocto 镜像构建（qli2.0） | 实际 `bitbake qcom-minimal-image`，修 qps615 QA、Xenomai GCC 14 与 buildpaths | ✅ **9556/9556 成功**；rootfs 944 MB；内核 6.18.30 DOVETAIL |
 | 9 | 镜像 QEMU 启动验证 | 用 virtio 启动 qcomflash rootfs，验证 Cobalt / latency | ✅ 启动成功；Cobalt 3.3.3；latency 0 overrun；见 [image-qemu-validation.md](image-qemu-validation.md) |
+| 10 | GIC deferred-replay 风险分析 | 对照 1.8 patch 0176 与 6.18 上游代码；打开 `DEBUG_IRQ_PIPELINE` 重编并在 QEMU 验证 | ✅ 1.8 挂死路径已被上游重写，无需移植；见 [gic-deferred-replay-6.18-analysis.md](gic-deferred-replay-6.18-analysis.md) |
 
 前 3 步验证"上游这条路本身通不通"；第 4 步验证"上游补丁能否与 QCOM BSP 拼起来"。
 
